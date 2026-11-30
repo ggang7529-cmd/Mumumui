@@ -111,7 +111,11 @@ function showImage(url) {
   rm.type = "button";
   rm.className = "at-btn";
   rm.textContent = "이미지 빼기";
-  rm.addEventListener("click", function () { showImage(""); $("fImage").value = ""; });
+  rm.addEventListener("click", function () {
+    showImage("");
+    $("fImage").value = "";
+    attachImage("");
+  });
   box.append(img, rm);
 }
 
@@ -290,6 +294,19 @@ async function remove() {
   }
 }
 
+// 이미 저장된 글이면 카드 이미지만 바로 바꾼다(2026-11-30 — 올리고 저장을 잊으면 안 붙던 문제).
+// 다른 칸을 고치던 중이어도 그 내용은 건드리지 않는다 — 그건 저장을 눌러야 반영된다.
+async function attachImage(url) {
+  if (!current || current !== $("fMonth").value.trim()) return;
+  try {
+    await call("PATCH", "/api/admin/trends", { month: current, cardImageUrl: url });
+    msg(url ? "카드 이미지를 " + current + " 글에 바로 붙였어요." : "카드 이미지를 " + current + " 글에서 뺐어요.");
+    loadList();
+  } catch (e) {
+    msg("이미지는 올렸지만 글에 붙이지 못했어요: " + e.message + " — 저장을 눌러주세요.", true);
+  }
+}
+
 // 긴 변 1440px JPEG로 줄인다(D1 한 행에 넣으므로 작게).
 function shrink(file) {
   return new Promise(function (resolve, reject) {
@@ -324,7 +341,8 @@ async function upload() {
     var blob = await shrink(file);
     var data = await call("POST", "/api/admin/trend-image", null, blob);
     showImage(data.url);
-    msg("이미지를 올렸어요. 저장을 눌러야 글에 붙어요.");
+    if (current && current === $("fMonth").value.trim()) await attachImage(data.url);
+    else msg("이미지를 올렸어요. 이 글은 아직 저장 전이라, 저장하면 함께 붙어요.");
   } catch (e) {
     msg(e.message, true);
   }

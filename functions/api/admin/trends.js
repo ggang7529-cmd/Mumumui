@@ -9,6 +9,7 @@ import { ensureTrends, parseTrendJson, matchBooks, fillCovers, validMonth, SEGME
 //   GET ?month=YYYY-MM&token=1  공개 전 미리보기 열쇠(10분)
 //   POST {month, title, summary, comment, sourceNote, cardImageUrl, yes24Url, published, json, dry}
 //        json은 순위 JSON 원문. dry=true면 검사·책 매칭만 해서 돌려주고 저장하지 않는다(미리보기).
+//   PATCH {month, cardImageUrl}  저장된 글의 카드 이미지만 바로 바꾼다(올리자마자 붙이기, 빈 값이면 빼기)
 //   DELETE ?month=YYYY-MM
 async function guard(context) {
   var env = context.env;
@@ -169,6 +170,28 @@ export async function onRequestPost(context) {
   });
   await env.DB.batch(stmts);
   return json({ ok: true, id: id, month: month, summary: summary, items: items.map(itemShape) });
+}
+
+export async function onRequestPatch(context) {
+  var denied = await guard(context);
+  if (denied) return denied;
+  var env = context.env;
+  var body;
+  try {
+    body = await context.request.json();
+  } catch (e) {
+    return json({ error: "요청 형식이 올바르지 않아요." }, { status: 400 });
+  }
+  var month = String(body.month || "");
+  var url = String(body.cardImageUrl || "").trim();
+  if (!validMonth(month)) return json({ error: "월 형식이 올바르지 않아요." }, { status: 400 });
+  if (url && !/^\/media\/trends\/[0-9a-f-]+\.(jpg|png|webp)$/.test(url)) {
+    return json({ error: "카드 이미지 주소가 올바르지 않아요." }, { status: 400 });
+  }
+  var res = await env.DB.prepare("UPDATE trend_posts SET card_image_url = ?1, updated_at = ?2 WHERE month = ?3")
+    .bind(url || null, Date.now(), month).run();
+  if (!res.meta || !res.meta.changes) return json({ error: "그 달의 글이 없어요. 먼저 저장해주세요." }, { status: 404 });
+  return json({ ok: true, cardImageUrl: url || null });
 }
 
 export async function onRequestDelete(context) {
