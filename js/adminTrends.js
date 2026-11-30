@@ -4,7 +4,7 @@ import { SEGMENTS, SEGMENT_LABELS } from "./trendSegments.js";
 // localStorage 칸(chaekgalpi_admin_key, js/api.js)을 쓴다 — 홈에서 관리자 모드를 켰다면 바로 들어온다.
 var KEY_STORAGE = "chaekgalpi_admin_key";
 var $ = function (id) { return document.getElementById(id); };
-var current = null; // 불러온 글의 month
+var current = null; // 불러온(또는 방금 저장한) 글의 주소 slug — 없으면 새 글
 
 function getKey() {
   try { return localStorage.getItem(KEY_STORAGE) || ""; } catch (e) { return ""; }
@@ -72,7 +72,13 @@ async function loadList() {
     var li = document.createElement("li");
     var grow = document.createElement("div");
     grow.className = "grow";
-    grow.textContent = p.month + " · " + p.title + " (" + p.itemCount + "권)";
+    grow.textContent = p.title + " (" + p.itemCount + "권)";
+    var sub = document.createElement("small");
+    sub.style.display = "block";
+    sub.style.color = "var(--muted)";
+    p.segments.sort(function (a, b) { return SEGMENTS.indexOf(a) - SEGMENTS.indexOf(b); });
+    sub.textContent = "/trends/" + p.slug + " · " + p.segments.map(function (s) { return SEGMENT_LABELS[s] || s; }).join(", ");
+    grow.appendChild(sub);
     var badge = document.createElement("span");
     badge.className = "at-badge" + (p.published ? " on" : "");
     badge.textContent = p.published ? "공개" : "비공개";
@@ -80,7 +86,7 @@ async function loadList() {
     btn.className = "at-btn";
     btn.type = "button";
     btn.textContent = "불러오기";
-    btn.addEventListener("click", function () { loadPost(p.month); });
+    btn.addEventListener("click", function () { loadPost(p.slug); });
     li.append(grow, badge, btn);
     ul.appendChild(li);
   });
@@ -89,6 +95,7 @@ async function loadList() {
 function resetForm() {
   current = null;
   $("atForm").reset();
+  setEditing(null);
   $("fImageUrl").value = "";
   $("fImagePreview").innerHTML = "";
   $("atFormTitle").textContent = "새 글";
@@ -119,11 +126,20 @@ function showImage(url) {
   box.append(img, rm);
 }
 
-async function loadPost(month) {
+// 고치는 글이면 월·주소를 잠근다(저장된 글의 월·주소는 바꾸지 않음 — 공유한 링크가 안 깨지게).
+function setEditing(post) {
+  $("fMonth").readOnly = !!post;
+  $("fSlug").readOnly = !!post;
+  $("fSlug").value = post ? post.slug : "";
+  $("fSlugHint").textContent = post ? "저장된 글의 주소는 바뀌지 않아요." : "비우면 월과 연령으로 자동(예: 2026-11-30s). 같은 달에 글을 여러 개 올릴 수 있어요.";
+}
+
+async function loadPost(slug) {
   try {
-    var data = await call("GET", "/api/admin/trends?month=" + encodeURIComponent(month));
+    var data = await call("GET", "/api/admin/trends?slug=" + encodeURIComponent(slug));
     var p = data.post;
-    current = p.month;
+    current = p.slug;
+    setEditing(p);
     $("fMonth").value = p.month;
     $("fTitle").value = p.title;
     $("fSummary").value = p.summary;
@@ -133,11 +149,11 @@ async function loadPost(month) {
     $("fPublished").checked = p.published;
     $("fJson").value = data.json;
     showImage(p.cardImageUrl);
-    $("atFormTitle").textContent = p.month + " 글 고치기";
+    $("atFormTitle").textContent = "고치기 · /trends/" + p.slug;
     $("atDelete").hidden = false;
     $("atOpenPage").hidden = false;
     msg("");
-    renderPreview(p.month, data.items, null);
+    renderPreview("/trends/" + p.slug, data.items, null);
     $("atFormTitle").scrollIntoView({ behavior: "smooth" });
   } catch (e) {
     msg(e.message, true);
@@ -146,6 +162,8 @@ async function loadPost(month) {
 
 function formBody(dry) {
   return {
+    slug: current || "",
+    newSlug: current ? "" : $("fSlug").value.trim(),
     month: $("fMonth").value.trim(),
     title: $("fTitle").value.trim(),
     summary: $("fSummary").value.trim(),
@@ -167,12 +185,12 @@ function summaryText(s) {
 }
 
 // 미리보기: 구간별 순위와 책갈피 연결 여부. 공개 페이지 모양은 2단계에서 붙는다.
-function renderPreview(month, items, summary) {
+function renderPreview(where, items, summary) {
   var box = $("atPrev");
   box.innerHTML = "";
   box.hidden = false;
   var h = document.createElement("h2");
-  h.textContent = "미리보기 · " + month + (summary ? "" : " (저장된 내용)");
+  h.textContent = "미리보기 · " + where + (summary ? "" : " (저장된 내용)");
   box.appendChild(h);
   SEGMENTS.forEach(function (seg) {
     var list = items.filter(function (it) { return it.segment === seg; });
@@ -237,8 +255,8 @@ async function preview() {
   try {
     var data = await call("POST", "/api/admin/trends", formBody(true));
     if (!$("fSource").value.trim() && data.sourceFromJson) $("fSource").placeholder = data.sourceFromJson;
-    msg("미리보기 (아직 저장 안 됨)\n" + summaryText(data.summary));
-    renderPreview(data.month, data.items, data.summary);
+    msg("미리보기 (아직 저장 안 됨) — " + (data.isNew ? "새 글, 저장하면 주소 /trends/" : "고치는 글 /trends/") + data.slug + "\n" + summaryText(data.summary));
+    renderPreview("/trends/" + data.slug, data.items, data.summary);
     $("atPrev").scrollIntoView({ behavior: "smooth" });
   } catch (e) {
     msg((e.data && e.data.errors ? e.data.errors.join("\n") : e.message), true);
@@ -251,12 +269,13 @@ async function save(ev) {
   msg("저장하는 중… (책갈피에 없는 책은 표지를 받아오느라 몇 초 걸릴 수 있어요)");
   try {
     var data = await call("POST", "/api/admin/trends", formBody(false));
-    current = data.month;
-    $("atFormTitle").textContent = data.month + " 글 고치기";
+    current = data.slug;
+    setEditing({ slug: data.slug });
+    $("atFormTitle").textContent = "고치기 · /trends/" + data.slug;
     $("atDelete").hidden = false;
     $("atOpenPage").hidden = false;
-    msg("저장했어요" + ($("fPublished").checked ? " (공개)" : " (비공개)") + "\n" + summaryText(data.summary));
-    renderPreview(data.month, data.items, data.summary);
+    msg("저장했어요" + ($("fPublished").checked ? " (공개)" : " (비공개)") + " — /trends/" + data.slug + "\n" + summaryText(data.summary));
+    renderPreview("/trends/" + data.slug, data.items, data.summary);
     loadList();
   } catch (e) {
     msg((e.data && e.data.errors ? e.data.errors.join("\n") : e.message), true);
@@ -271,7 +290,7 @@ async function openPage() {
   if (!current) return;
   var win = window.open("about:blank", "_blank");
   try {
-    var data = await call("GET", "/api/admin/trends?month=" + encodeURIComponent(current) + "&token=1");
+    var data = await call("GET", "/api/admin/trends?slug=" + encodeURIComponent(current) + "&token=1");
     var url = "/trends/" + current + "?preview=" + encodeURIComponent(data.token);
     if (win) win.location.href = url;
     else location.href = url;
@@ -285,7 +304,7 @@ async function remove() {
   if (!current) return;
   if (!confirm(current + " 글을 지울까요? 되돌릴 수 없어요.")) return;
   try {
-    await call("DELETE", "/api/admin/trends?month=" + encodeURIComponent(current));
+    await call("DELETE", "/api/admin/trends?slug=" + encodeURIComponent(current));
     resetForm();
     msg("지웠어요.");
     loadList();
@@ -297,9 +316,9 @@ async function remove() {
 // 이미 저장된 글이면 카드 이미지만 바로 바꾼다(2026-11-30 — 올리고 저장을 잊으면 안 붙던 문제).
 // 다른 칸을 고치던 중이어도 그 내용은 건드리지 않는다 — 그건 저장을 눌러야 반영된다.
 async function attachImage(url) {
-  if (!current || current !== $("fMonth").value.trim()) return;
+  if (!current) return;
   try {
-    await call("PATCH", "/api/admin/trends", { month: current, cardImageUrl: url });
+    await call("PATCH", "/api/admin/trends", { slug: current, cardImageUrl: url });
     msg(url ? "카드 이미지를 " + current + " 글에 바로 붙였어요." : "카드 이미지를 " + current + " 글에서 뺐어요.");
     loadList();
   } catch (e) {
@@ -341,7 +360,7 @@ async function upload() {
     var blob = await shrink(file);
     var data = await call("POST", "/api/admin/trend-image", null, blob);
     showImage(data.url);
-    if (current && current === $("fMonth").value.trim()) await attachImage(data.url);
+    if (current) await attachImage(data.url);
     else msg("이미지를 올렸어요. 이 글은 아직 저장 전이라, 저장하면 함께 붙어요.");
   } catch (e) {
     msg(e.message, true);
@@ -372,5 +391,6 @@ $("atDelete").addEventListener("click", remove);
 $("atOpenPage").addEventListener("click", openPage);
 $("fImage").addEventListener("change", upload);
 
+setEditing(null);
 if (getKey()) start();
 else showLogin();

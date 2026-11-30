@@ -27,11 +27,13 @@ export async function onRequestGet(context) {
       "<span>요즘 많이 빌리는 책 ›</span></a>";
   }).join("");
   var list = posts.map(function (p) {
-    return '<li class="tr-post"><a href="/trends/' + p.month + '">' +
+    return '<li class="tr-post"><a href="/trends/' + p.slug + '">' +
+      (p.card_image_url ? '<img class="tr-post-card" src="' + escapeHtml(p.card_image_url) + '" alt="" loading="lazy" decoding="async">' : "") +
+      '<span class="tr-post-text">' +
       '<span class="tr-post-month">' + monthLabel(p.month) + "</span>" +
       '<strong class="tr-post-title">' + escapeHtml(p.title) + "</strong>" +
       (p.summary ? '<span class="tr-post-summary">' + escapeHtml(p.summary) + "</span>" : "") +
-      "</a></li>";
+      "</span></a></li>";
   }).join("");
 
   var body =
@@ -57,11 +59,11 @@ export async function onRequestGet(context) {
     mainEntity: {
       "@type": "ItemList",
       itemListElement: posts.map(function (p, i) {
-        return { "@type": "ListItem", position: i + 1, url: origin + "/trends/" + p.month, name: p.title };
+        return { "@type": "ListItem", position: i + 1, url: origin + "/trends/" + p.slug, name: p.title };
       })
     }
   };
-  var latestCard = posts[0] && posts[0].card_image_url ? origin + ogTrendPath(posts[0].month, posts[0].card_image_url) : origin + "/og-image.png?v=2";
+  var latestCard = posts[0] && posts[0].card_image_url ? origin + ogTrendPath(posts[0].slug, posts[0].card_image_url) : origin + "/og-image.png?v=2";
   return new Response(trendsLayout({
     title: "독서 트렌드 - 20·30·40대 남녀별 도서관 대출 순위 모음 | 책갈피",
     description: description,

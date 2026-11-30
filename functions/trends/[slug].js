@@ -1,7 +1,7 @@
 import { escapeHtml } from "../_lib/html.js";
 import { canonicalOrigin } from "../_lib/origin.js";
 import { ogTrendPath } from "../_lib/ogCover.js";
-import { loadTrendPost, checkPreviewToken, validMonth, loadSegmentHistory, listPublishedPosts, trendItemKey, isPrevMonth, FIXED_PAGES, loadSegmentLastmod } from "../_lib/trends.js";
+import { loadTrendPost, checkPreviewToken, validMonth, loadSegmentHistory, listPublishedPosts, trendItemKey, isPrevMonth, FIXED_PAGES, loadSegmentLastmod, validSlug, firstSlugOfMonth } from "../_lib/trends.js";
 import { SEGMENTS, SEGMENT_LABELS } from "../../js/trendSegments.js";
 import { trendsLayout, coverHtml, titleHtml, monthLabel, lineButton, loanRow, itemListLd, markTies } from "../_lib/trendsPage.js";
 
@@ -54,22 +54,23 @@ function describe(month, bySeg) {
   return (head + bits.join(", ") + tail).slice(0, 300);
 }
 
-async function monthlyPage(context, month) {
+async function monthlyPage(context, slug) {
   var url = new URL(context.request.url);
   var token = url.searchParams.get("preview");
-  var preview = token ? await checkPreviewToken(context.env, month, token) : false;
-  var data = await loadTrendPost(context, month, { allowDraft: preview });
+  var preview = token ? await checkPreviewToken(context.env, slug, token) : false;
+  var data = await loadTrendPost(context, slug, { allowDraft: preview });
   if (!data) return notFound();
   var post = data.post;
+  var month = post.month;
   var origin = canonicalOrigin(context.request);
-  var canonical = origin + "/trends/" + month;
+  var canonical = origin + "/trends/" + slug;
   var label = monthLabel(month);
 
   var bySeg = {};
   data.items.forEach(function (it) { (bySeg[it.segment] = bySeg[it.segment] || []).push(it); });
 
   // 공유 그림은 카드를 가로 1200x630으로 맞춘 것(/og/trend/…), 없으면 기본 그림. 둘 다 1200x630.
-  var cardAbs = post.card_image_url ? origin + ogTrendPath(month, post.card_image_url) : origin + "/og-image.png?v=2";
+  var cardAbs = post.card_image_url ? origin + ogTrendPath(slug, post.card_image_url) : origin + "/og-image.png?v=2";
   var sections = [];
   var ld = [];
   SEGMENTS.forEach(function (seg) {
@@ -253,7 +254,7 @@ async function fixedPage(context, slug) {
   var firsts = history.map(function (m) {
     var ones = m.items.filter(function (it) { return it.rank === 1; });
     if (!ones.length) return "";
-    return '<li><a class="tr-month" href="/trends/' + m.post.month + '">' + monthLabel(m.post.month) + "</a>" +
+    return '<li><a class="tr-month" href="/trends/' + m.post.slug + '">' + monthLabel(m.post.month) + "</a>" +
       '<span class="tr-first">' + ones.map(function (one) { return miniBook(one, seg); }).join("<br>") +
       (ones.length > 1 ? ' <span class="tr-meta">(공동 1위)</span>' : "") + "</span></li>";
   }).join("");
@@ -261,7 +262,7 @@ async function fixedPage(context, slug) {
   // 지난 월별 순위·다른 연령·성별
   var posts = await listPublishedPosts(context.env);
   var archive = posts.map(function (p) {
-    return '<li><a href="/trends/' + p.month + '">' + escapeHtml(p.title) + "</a></li>";
+    return '<li><a href="/trends/' + p.slug + '">' + escapeHtml(p.title) + "</a></li>";
   }).join("");
   var hasSeg = await loadSegmentLastmod(context.env);
   var others = Object.keys(FIXED_PAGES).filter(function (k) { return k !== slug && hasSeg[FIXED_PAGES[k].segment]; }).map(function (k) {
@@ -283,14 +284,14 @@ async function fixedPage(context, slug) {
     "</header>" +
     '<section class="tr-section" id="top10"><h2>' + label + " " + conf.who + " 대출 TOP 10</h2>" +
     '<ol class="tr-list">' + rows + "</ol>" +
-    '<p class="tr-source">출처: 도서관 정보나루 · <a href="/trends/' + month + '">' + label + " 전체 순위 보기</a></p></section>" +
+    '<p class="tr-source">출처: 도서관 정보나루 · <a href="/trends/' + latest.post.slug + '">' + label + " 글 전체 보기</a></p></section>" +
     '<section class="tr-section" id="flow"><h2>여러 달 흐름</h2>' + flow.join("") + "</section>" +
     (firsts && history.length >= 2 ? '<section class="tr-section" id="firsts"><h2>최근 ' + history.length + "개월 " + conf.who + ' 1위</h2><ol class="tr-firsts">' + firsts + "</ol></section>" : "") +
     '<section class="tr-section" id="archive"><h2>지난 월별 순위</h2><ul class="tr-archive">' + archive + "</ul>" +
     (others ? '<p class="tr-others">다른 연령·성별: ' + others + "</p>" : "") + "</section>" +
     "</article>";
 
-  var cardAbs = latest.post.card_image_url ? origin + ogTrendPath(month, latest.post.card_image_url) : origin + "/og-image.png?v=2";
+  var cardAbs = latest.post.card_image_url ? origin + ogTrendPath(latest.post.slug, latest.post.card_image_url) : origin + "/og-image.png?v=2";
   var jsonLd = {
     "@context": "https://schema.org",
     "@graph": [{
@@ -310,7 +311,15 @@ async function fixedPage(context, slug) {
 
 export async function onRequestGet(context) {
   var slug = String(context.params.slug || "");
-  if (validMonth(slug)) return monthlyPage(context, slug);
+  // 옛 주소 /trends/2026-11(한 달에 글 하나이던 때) → 그 달에 처음 올린 글로 영구 이동.
+  if (validMonth(slug)) {
+    var to = await firstSlugOfMonth(context.env, slug);
+    if (!to) return notFound();
+    var dest = new URL("/trends/" + to, context.request.url);
+    dest.search = new URL(context.request.url).search;
+    return Response.redirect(dest.href, 301);
+  }
+  if (validSlug(slug)) return monthlyPage(context, slug);
   if (Object.prototype.hasOwnProperty.call(FIXED_PAGES, slug)) return fixedPage(context, slug);
   return notFound();
 }

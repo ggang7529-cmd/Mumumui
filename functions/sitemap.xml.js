@@ -82,7 +82,7 @@ async function handle(context) {
       urls.push("<url><loc>" + escapeXml(origin + "/trends") + "</loc>" + (listMod ? "<lastmod>" + listMod + "</lastmod>" : "") + "</url>");
       posts.forEach(function (p) {
         var mod = toIsoDate(p.updated_at || p.created_at);
-        urls.push("<url><loc>" + escapeXml(origin + "/trends/" + p.month) + "</loc>" + (mod ? "<lastmod>" + mod + "</lastmod>" : "") + "</url>");
+        urls.push("<url><loc>" + escapeXml(origin + "/trends/" + p.slug) + "</loc>" + (mod ? "<lastmod>" + mod + "</lastmod>" : "") + "</url>");
       });
       var segMods = await loadSegmentLastmod(env);
       Object.keys(FIXED_PAGES).forEach(function (k) {

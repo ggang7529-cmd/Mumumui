@@ -2,12 +2,18 @@ import { bookKey, sameIsbn, titleKey, firstAuthorKey } from "../../js/bookIdenti
 import { extractIsbn13 } from "./bookClass.js";
 import { SEGMENTS, SEGMENT_LABELS } from "../../js/trendSegments.js";
 
+// 글 표. 한 달에 글이 여럿일 수 있어(30대 글·20대 글 따로, 2026-11-30 사용자 결정) 주소용 slug가
+// 열쇠이고 month는 겹쳐도 된다.
+function POSTS_TABLE(name) {
+  return "CREATE TABLE IF NOT EXISTS " + name + " (id TEXT PRIMARY KEY, slug TEXT NOT NULL UNIQUE, month TEXT NOT NULL, " +
+    "title TEXT NOT NULL, summary TEXT, comment TEXT, source_note TEXT, card_image_url TEXT, yes24_url TEXT, " +
+    "published INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)";
+}
+
 // 독서 트렌드(2026-11-30). 표 구조는 .internal/migrations/0012_add_trends.sql과 같다 — 처음 쓸 때
 // 스스로 만들어서 마이그레이션 순서와 무관하게 안 깨진다.
 var CREATE = [
-  "CREATE TABLE IF NOT EXISTS trend_posts (id TEXT PRIMARY KEY, month TEXT NOT NULL UNIQUE, title TEXT NOT NULL, " +
-    "summary TEXT, comment TEXT, source_note TEXT, card_image_url TEXT, yes24_url TEXT, " +
-    "published INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)",
+  POSTS_TABLE("trend_posts"),
   "CREATE TABLE IF NOT EXISTS trend_items (post_id TEXT NOT NULL, segment TEXT NOT NULL, pos INTEGER NOT NULL, " +
     "rank INTEGER NOT NULL, title TEXT NOT NULL, author TEXT, isbn TEXT, count INTEGER, prev_rank INTEGER, change_note TEXT, " +
     "book_id TEXT, cover TEXT, PRIMARY KEY (post_id, segment, pos))",
@@ -15,10 +21,62 @@ var CREATE = [
   "CREATE INDEX IF NOT EXISTS idx_trend_items_isbn ON trend_items (isbn)",
   "CREATE TABLE IF NOT EXISTS trend_images (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data BLOB NOT NULL, created_at INTEGER NOT NULL)"
 ];
+var POST_INDEX = "CREATE INDEX IF NOT EXISTS idx_trend_posts_month ON trend_posts (month)";
 
 export async function ensureTrends(env) {
   await env.DB.batch(CREATE.map(function (s) { return env.DB.prepare(s); }));
   await migrateItemsPos(env);
+  await migratePostsSlug(env);
+}
+
+// 한 달 여러 글(2026-11-30): 처음 만든 trend_posts는 month가 UNIQUE였다. slug 칸을 더하고 month의
+// UNIQUE를 풀려면 새 표로 옮겨야 한다(SQLite). 옮긴 글의 slug는 그 글의 구간으로 정한다
+// (30대만 든 11월 글 → 2026-11-30s). 옛 주소 /trends/2026-11은 그 달 첫 글로 301(라우트 쪽).
+var slugChecked = false;
+async function migratePostsSlug(env) {
+  if (slugChecked) return;
+  var cols = (await env.DB.prepare("PRAGMA table_info(trend_posts)").all()).results || [];
+  if (!cols.some(function (c) { return c.name === "slug"; })) {
+    await env.DB.batch([
+      env.DB.prepare(POSTS_TABLE("trend_posts_v2")),
+      env.DB.prepare("INSERT INTO trend_posts_v2 (id, slug, month, title, summary, comment, source_note, card_image_url, yes24_url, " +
+        "published, created_at, updated_at) SELECT id, month, month, title, summary, comment, source_note, card_image_url, yes24_url, " +
+        "published, created_at, updated_at FROM trend_posts"),
+      env.DB.prepare("DROP TABLE trend_posts"),
+      env.DB.prepare("ALTER TABLE trend_posts_v2 RENAME TO trend_posts")
+    ]);
+    var old = (await env.DB.prepare("SELECT id, month FROM trend_posts WHERE slug = month").all()).results || [];
+    var taken = {};
+    for (var i = 0; i < old.length; i++) {
+      var segs = ((await env.DB.prepare("SELECT DISTINCT segment FROM trend_items WHERE post_id = ?1").bind(old[i].id).all()).results || [])
+        .map(function (r) { return r.segment; });
+      var slug = autoSlug(old[i].month, segs);
+      var n = 2;
+      var base = slug;
+      while (taken[slug]) slug = base + "-" + n++;
+      taken[slug] = true;
+      await env.DB.prepare("UPDATE trend_posts SET slug = ?1 WHERE id = ?2").bind(slug, old[i].id).run();
+    }
+  }
+  await env.DB.prepare(POST_INDEX).run();
+  slugChecked = true;
+}
+
+// 글 주소: 월 + 든 연령대(+ 급상승·예스24). 30대만 → 2026-11-30s, 20·30대 → 2026-11-20s-30s,
+// 급상승만 → 2026-11-surge. 처음 저장할 때 한 번 정하고 그 뒤로는 바꾸지 않는다(공유한 링크가 안 깨지게).
+export function autoSlug(month, segments) {
+  var has = {};
+  segments.forEach(function (s) { has[s] = true; });
+  var parts = ["20", "30", "40"].filter(function (a) { return has["f" + a] || has["m" + a]; }).map(function (a) { return a + "s"; });
+  if (has.surge) parts.push("surge");
+  if (has.yes24) parts.push("yes24");
+  return month + (parts.length ? "-" + parts.join("-") : "-trend");
+}
+
+// 직접 적은 주소: 월로 시작하고 뒤에 하나 이상 붙은 소문자·숫자·하이픈. 월만 있는 주소는
+// 그 달 첫 글로 가는 옛 주소라 쓸 수 없다.
+export function validSlug(slug) {
+  return /^\d{4}-(0[1-9]|1[0-2])(-[a-z0-9]+)+$/.test(String(slug || "")) && String(slug).length <= 60;
 }
 
 // 공동 순위(2026-11-30): 처음 만든 trend_items는 PK가 (post, segment, rank)라 같은 순위를 둘 넣을 수
@@ -211,10 +269,10 @@ export async function fillCovers(env, items, known, limit) {
 
 // 글 하나 + 순위 행(책갈피 책 정보 붙여서). 저장 뒤에 책갈피에 새로 등록된 책도 이어지도록
 // book_id가 빈 행은 그릴 때 한 번 더 매칭하고, 이어진 것은 표에도 써 둔다(waitUntil).
-export async function loadTrendPost(context, month, opts) {
+export async function loadTrendPost(context, slug, opts) {
   var env = context.env;
   await ensureTrends(env);
-  var post = await env.DB.prepare("SELECT * FROM trend_posts WHERE month = ?1").bind(month).first();
+  var post = await env.DB.prepare("SELECT * FROM trend_posts WHERE slug = ?1").bind(slug).first();
   if (!post) return null;
   if (!post.published && !(opts && opts.allowDraft)) return null;
   var items = (await env.DB.prepare(
@@ -251,15 +309,28 @@ async function attachMissingBooks(context, items) {
 export async function listPublishedPosts(env) {
   await ensureTrends(env);
   return (await env.DB.prepare(
-    "SELECT id, month, title, summary, card_image_url, created_at, updated_at FROM trend_posts WHERE published = 1 ORDER BY month DESC"
+    "SELECT id, slug, month, title, summary, card_image_url, created_at, updated_at FROM trend_posts WHERE published = 1 " +
+    "ORDER BY month DESC, created_at DESC"
   ).all()).results || [];
 }
 
-// 고정 페이지용: 한 구간의 최근 몇 달(공개 글만, 최신순) 순위.
-// 반환 [{post, items}] — items는 rank 순, 책갈피 책 정보 포함.
+// 고정 페이지용: 한 구간의 최근 몇 달(공개 글만, 최신순) 순위. 한 달에 글이 여럿이어도 한 구간은
+// 한 글에만 든다(저장할 때 막음) — 그래서 "그 구간이 든 글"을 달마다 하나씩 모으면 된다.
+// 반환 [{post, items}] — items는 순서(pos)대로, 책갈피 책 정보 포함.
 export async function loadSegmentHistory(context, segment, months) {
   var env = context.env;
-  var posts = (await listPublishedPosts(env)).slice(0, months);
+  await ensureTrends(env);
+  var posts = (await env.DB.prepare(
+    "SELECT p.id, p.slug, p.month, p.title, p.summary, p.card_image_url, p.created_at, p.updated_at FROM trend_posts p " +
+    "WHERE p.published = 1 AND EXISTS (SELECT 1 FROM trend_items i WHERE i.post_id = p.id AND i.segment = ?1) " +
+    "ORDER BY p.month DESC, p.created_at DESC"
+  ).bind(segment).all()).results || [];
+  var seenMonth = {};
+  posts = posts.filter(function (p) {
+    if (seenMonth[p.month]) return false;
+    seenMonth[p.month] = true;
+    return true;
+  }).slice(0, months);
   if (!posts.length) return [];
   var ids = posts.map(function (p) { return p.id; });
   var marks = ids.map(function (_, i) { return "?" + (i + 2); }).join(", ");
@@ -272,7 +343,16 @@ export async function loadSegmentHistory(context, segment, months) {
   await attachMissingBooks(context, rows.filter(function (r) { return r.post_id === ids[0]; }));
   return posts.map(function (p) {
     return { post: p, items: rows.filter(function (r) { return r.post_id === p.id; }) };
-  }).filter(function (m) { return m.items.length; });
+  });
+}
+
+// 옛 주소 /trends/2026-11 → 그 달에 처음 만든 공개 글의 slug(없으면 null).
+export async function firstSlugOfMonth(env, month) {
+  await ensureTrends(env);
+  var row = await env.DB.prepare(
+    "SELECT slug FROM trend_posts WHERE month = ?1 AND published = 1 ORDER BY created_at ASC LIMIT 1"
+  ).bind(month).first();
+  return row ? row.slug : null;
 }
 
 // 고정 페이지(/trends/20s-women 등) — 주소 → 구간.
@@ -309,49 +389,45 @@ async function hmacHex(secret, text) {
   return Array.from(new Uint8Array(sig)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
 }
 
-export async function makePreviewToken(env, month) {
+export async function makePreviewToken(env, slug) {
   var exp = Date.now() + 10 * 60 * 1000;
-  return exp + "." + (await hmacHex(env.ADMIN_KEY, "trend-preview|" + month + "|" + exp));
+  return exp + "." + (await hmacHex(env.ADMIN_KEY, "trend-preview|" + slug + "|" + exp));
 }
 
-export async function checkPreviewToken(env, month, token) {
+export async function checkPreviewToken(env, slug, token) {
   if (!env.ADMIN_KEY || !token) return false;
   var parts = String(token).split(".");
   var exp = Number(parts[0]);
   if (parts.length !== 2 || !Number.isFinite(exp) || exp < Date.now()) return false;
-  return (await hmacHex(env.ADMIN_KEY, "trend-preview|" + month + "|" + exp)) === parts[1];
+  return (await hmacHex(env.ADMIN_KEY, "trend-preview|" + slug + "|" + exp)) === parts[1];
 }
 
-// 책 상세 맨 아래 "이 책이 나온 독서 트렌드"(4단계): 이 책이 들어 있는 공개 글, 최근 달부터 6개.
-// 달마다 "2026년 11월 · 30대 여성 2위 · 20대 여성 공동 4위". 표가 아직 없으면 빈 목록.
+// 책 상세 맨 아래 "이 책이 나온 독서 트렌드"(4단계): 이 책이 든 공개 글, 최근 것부터 6개.
+// 글마다 제목 + "30대 여성 2위 · 40대 여성 공동 4위". 표가 아직 없으면 빈 목록.
 export async function bookTrendLinks(env, bookId) {
   var rows;
   try {
     rows = (await env.DB.prepare(
-      "SELECT p.month, i.segment, i.rank, (SELECT count(*) FROM trend_items j WHERE j.post_id = i.post_id " +
+      "SELECT p.id, p.slug, p.title, i.segment, i.rank, (SELECT count(*) FROM trend_items j WHERE j.post_id = i.post_id " +
       "AND j.segment = i.segment AND j.rank = i.rank) AS same FROM trend_items i JOIN trend_posts p ON p.id = i.post_id " +
-      "WHERE i.book_id = ?1 AND p.published = 1 ORDER BY p.month DESC, i.pos"
+      "WHERE i.book_id = ?1 AND p.published = 1 ORDER BY p.month DESC, p.created_at DESC, i.pos"
     ).bind(bookId).all()).results || [];
   } catch (e) {
     return [];
   }
-  var byMonth = [];
+  var list = [];
   var seen = {};
   rows.forEach(function (r) {
-    if (!seen[r.month]) {
-      if (byMonth.length >= 6) return;
-      seen[r.month] = { month: r.month, href: "/trends/" + r.month + "#" + r.segment, parts: [] };
-      byMonth.push(seen[r.month]);
+    if (!seen[r.id]) {
+      if (list.length >= 6) return;
+      seen[r.id] = { slug: r.slug, href: "/trends/" + r.slug + "#" + r.segment, label: r.title, parts: [] };
+      list.push(seen[r.id]);
     }
-    var label = SEGMENT_LABELS[r.segment];
     var where = r.segment === "yes24" ? "예스24에서 눈에 띈 책" : r.segment === "surge" ? "대출 급상승 " + r.rank + "위"
-      : label + " " + (r.same > 1 ? "공동 " : "") + r.rank + "위";
-    if (seen[r.month].parts.indexOf(where) === -1) seen[r.month].parts.push(where);
+      : SEGMENT_LABELS[r.segment] + " " + (r.same > 1 ? "공동 " : "") + r.rank + "위";
+    if (seen[r.id].parts.indexOf(where) === -1) seen[r.id].parts.push(where);
   });
-  return byMonth.map(function (m) {
-    var mm = m.month.split("-");
-    return { month: m.month, href: m.href, label: mm[0] + "년 " + Number(mm[1]) + "월 독서 트렌드", detail: m.parts.join(" · ") };
-  });
+  return list.map(function (m) { return { href: m.href, label: m.label, detail: m.parts.join(" · ") }; });
 }
 
 // 사이트맵: 구간마다 그 구간이 든 공개 글 중 가장 최근에 고친 시각 — 고정 페이지 lastmod.

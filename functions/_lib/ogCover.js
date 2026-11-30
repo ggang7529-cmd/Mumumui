@@ -145,7 +145,7 @@ export async function serveOgImage(context, resolve) {
   return new Response(out.buf, { headers: first });
 }
 
-// 트렌드 글 카드(세로 1080x1350 등)의 가로 공유 그림 주소. v는 카드 주소 해시 — 카드를 바꾸면 바뀐다.
-export function ogTrendPath(month, card) {
-  return "/og/trend/" + month + ".jpg?v=" + coverVersion(card);
+// 트렌드 글 카드(세로 1080x1350 등)의 가로 공유 그림 주소(글 주소 slug 기준). v는 카드 주소 해시 — 카드를 바꾸면 바뀐다.
+export function ogTrendPath(slug, card) {
+  return "/og/trend/" + slug + ".jpg?v=" + coverVersion(card);
 }
