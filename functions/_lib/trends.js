@@ -144,3 +144,58 @@ export async function fillCovers(env, items, known, limit) {
   }
   return fetched;
 }
+
+// ── 공개 페이지용 읽기 ─────────────────────────────────────────────────────────────
+
+// 글 하나 + 순위 행(책갈피 책 정보 붙여서). 저장 뒤에 책갈피에 새로 등록된 책도 이어지도록
+// book_id가 빈 행은 그릴 때 한 번 더 매칭하고, 이어진 것은 표에도 써 둔다(waitUntil).
+export async function loadTrendPost(context, month, opts) {
+  var env = context.env;
+  await ensureTrends(env);
+  var post = await env.DB.prepare("SELECT * FROM trend_posts WHERE month = ?1").bind(month).first();
+  if (!post) return null;
+  if (!post.published && !(opts && opts.allowDraft)) return null;
+  var items = (await env.DB.prepare(
+    "SELECT i.*, b.title AS book_title, b.cover AS book_cover FROM trend_items i LEFT JOIN books b ON b.id = i.book_id " +
+    "WHERE i.post_id = ?1"
+  ).bind(post.id).all()).results || [];
+  var loose = items.filter(function (it) { return !it.book_id; });
+  if (loose.length) {
+    var probe = loose.map(function (it) { return { title: it.title, author: it.author, isbn: it.isbn, ref: it }; });
+    await matchBooks(env, probe);
+    var updates = [];
+    probe.forEach(function (p) {
+      if (!p.book_id) return;
+      p.ref.book_id = p.book_id;
+      p.ref.book_cover = p.book_cover;
+      p.ref.book_title = p.book_title;
+      updates.push(env.DB.prepare("UPDATE trend_items SET book_id = ?1 WHERE post_id = ?2 AND segment = ?3 AND rank = ?4")
+        .bind(p.book_id, post.id, p.ref.segment, p.ref.rank));
+    });
+    if (updates.length && context.waitUntil) context.waitUntil(env.DB.batch(updates));
+  }
+  items.sort(function (a, b) { return SEGMENTS.indexOf(a.segment) - SEGMENTS.indexOf(b.segment) || a.rank - b.rank; });
+  return { post: post, items: items };
+}
+
+// ── 공개 전 미리보기 열쇠 ─────────────────────────────────────────────────────────
+// 미리보기는 새 탭으로 여는 보통 페이지라 X-Admin-Key 헤더를 실을 수 없다. 그래서 관리자
+// API가 ADMIN_KEY로 서명한 10분짜리 열쇠를 주고, 페이지는 ?preview=<열쇠>로 비공개 글을 그린다.
+async function hmacHex(secret, text) {
+  var key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  var sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(sig)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+}
+
+export async function makePreviewToken(env, month) {
+  var exp = Date.now() + 10 * 60 * 1000;
+  return exp + "." + (await hmacHex(env.ADMIN_KEY, "trend-preview|" + month + "|" + exp));
+}
+
+export async function checkPreviewToken(env, month, token) {
+  if (!env.ADMIN_KEY || !token) return false;
+  var parts = String(token).split(".");
+  var exp = Number(parts[0]);
+  if (parts.length !== 2 || !Number.isFinite(exp) || exp < Date.now()) return false;
+  return (await hmacHex(env.ADMIN_KEY, "trend-preview|" + month + "|" + exp)) === parts[1];
+}

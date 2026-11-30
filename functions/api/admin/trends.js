@@ -1,10 +1,11 @@
 import { json, newId } from "../../_lib/db.js";
 import { checkRateLimit } from "../../_lib/rateLimit.js";
-import { ensureTrends, parseTrendJson, matchBooks, fillCovers, validMonth, SEGMENTS } from "../../_lib/trends.js";
+import { ensureTrends, parseTrendJson, matchBooks, fillCovers, validMonth, SEGMENTS, makePreviewToken } from "../../_lib/trends.js";
 
 // 관리자: 독서 트렌드 글 쓰기(2026-11-30). X-Admin-Key 필요. 화면은 /admin/trends.
 //   GET                 글 목록(월 최신순)
 //   GET ?month=YYYY-MM  글 하나 + 순위 행
+//   GET ?month=YYYY-MM&token=1  공개 전 미리보기 열쇠(10분)
 //   POST {month, title, summary, comment, sourceNote, cardImageUrl, yes24Url, published, json, dry}
 //        json은 순위 JSON 원문. dry=true면 검사·책 매칭만 해서 돌려주고 저장하지 않는다(미리보기).
 //   DELETE ?month=YYYY-MM
@@ -55,7 +56,13 @@ export async function onRequestGet(context) {
   var denied = await guard(context);
   if (denied) return denied;
   var env = context.env;
-  var month = new URL(context.request.url).searchParams.get("month");
+  var params = new URL(context.request.url).searchParams;
+  var month = params.get("month");
+  // 미리보기 열쇠: 새 탭으로 여는 /trends/YYYY-MM?preview=… 가 비공개 글을 그릴 수 있게(10분).
+  if (month && params.get("token")) {
+    if (!validMonth(month)) return json({ error: "월 형식이 올바르지 않아요." }, { status: 400 });
+    return json({ token: await makePreviewToken(env, month) });
+  }
   if (!month) {
     var list = await env.DB.prepare(
       "SELECT p.*, (SELECT count(*) FROM trend_items i WHERE i.post_id = p.id) AS item_count FROM trend_posts p ORDER BY month DESC"

@@ -2026,6 +2026,29 @@ else if (isMyShelfPath(window.location.pathname)) openMyShelf();
 else if (isBomPastPath(window.location.pathname)) openBomPast();
 else showView("library");
 
+// 독서 트렌드 페이지(/trends/…)의 "읽어봤다면 한 줄 남기기"가 들어오는 길(2026-11-30).
+//   /?write=제목      → 한 줄 남기기 시트를 그 제목으로 검색한 채 연다(책갈피에 아직 없는 책).
+//   /book/:id?rate=1  → 책 상세의 별점 카드를 화면 가운데로(이달의 책 "내 생각 남기기"와 같은 동작).
+// 주소창에 남지 않게 바로 지운다 — 새로고침할 때마다 시트가 다시 뜨면 안 된다.
+(function handleLandingParams() {
+  var params = new URLSearchParams(window.location.search);
+  var write = params.get("write");
+  var rate = params.get("rate");
+  if (write === null && rate === null) return;
+  params.delete("write");
+  params.delete("rate");
+  var rest = params.toString();
+  history.replaceState(null, "", window.location.pathname + (rest ? "?" + rest : "") + window.location.hash);
+  if (write !== null) {
+    startBookRegistration(write.trim().slice(0, 80));
+  } else if (initialBookId) {
+    // 상세 내용이 받아져 높이가 정해진 뒤에 맞춘다.
+    setTimeout(function () {
+      document.getElementById("rateCard").scrollIntoView({ block: "center", behavior: "smooth" });
+    }, 700);
+  }
+})();
+
 refreshBooks();
 refreshFeatured();
 refreshBookOfMonth();
@@ -2048,8 +2071,14 @@ if ("serviceWorker" in navigator) {
       console.warn("서비스워커 등록 실패:", err);
     });
 
+    // 새로고침은 "이미 다른 워커가 이 페이지를 맡고 있다가 새 워커로 바뀐" 때(업데이트)만 한다.
+    // 처음 방문에서는 새 워커가 clients.claim()으로 맡는 순간에도 controllerchange가 나서, 예전엔
+    // 첫 방문마다 한 번씩 새로고침됐다 — 트렌드 페이지에서 /?write=로 들어오면 방금 연 한 줄 남기기
+    // 시트가 그 새로고침에 날아갔다(2026-11-30).
+    var hadController = !!navigator.serviceWorker.controller;
     var reloadedAfterUpdate = false;
     navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (!hadController) { hadController = true; return; }
       if (reloadedAfterUpdate) return;
       reloadedAfterUpdate = true;
       window.location.reload();

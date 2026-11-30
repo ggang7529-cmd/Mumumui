@@ -93,6 +93,7 @@ function resetForm() {
   $("fImagePreview").innerHTML = "";
   $("atFormTitle").textContent = "새 글";
   $("atDelete").hidden = true;
+  $("atOpenPage").hidden = true;
   $("atPrev").hidden = true;
   msg("");
 }
@@ -130,6 +131,7 @@ async function loadPost(month) {
     showImage(p.cardImageUrl);
     $("atFormTitle").textContent = p.month + " 글 고치기";
     $("atDelete").hidden = false;
+    $("atOpenPage").hidden = false;
     msg("");
     renderPreview(p.month, data.items, null);
     $("atFormTitle").scrollIntoView({ behavior: "smooth" });
@@ -244,6 +246,7 @@ async function save(ev) {
     current = data.month;
     $("atFormTitle").textContent = data.month + " 글 고치기";
     $("atDelete").hidden = false;
+    $("atOpenPage").hidden = false;
     msg("저장했어요" + ($("fPublished").checked ? " (공개)" : " (비공개)") + "\n" + summaryText(data.summary));
     renderPreview(data.month, data.items, data.summary);
     loadList();
@@ -251,6 +254,22 @@ async function save(ev) {
     msg((e.data && e.data.errors ? e.data.errors.join("\n") : e.message), true);
   } finally {
     $("atSave").disabled = false;
+  }
+}
+
+// 저장된 글을 실제 공개 페이지 모양으로 새 탭에서 연다. 비공개 글도 보이게 10분짜리 미리보기
+// 열쇠를 받아 ?preview=로 넘긴다(공개 글이면 그냥 보여도 같다). 팝업 차단을 피하려고 탭을 먼저 연다.
+async function openPage() {
+  if (!current) return;
+  var win = window.open("about:blank", "_blank");
+  try {
+    var data = await call("GET", "/api/admin/trends?month=" + encodeURIComponent(current) + "&token=1");
+    var url = "/trends/" + current + "?preview=" + encodeURIComponent(data.token);
+    if (win) win.location.href = url;
+    else location.href = url;
+  } catch (e) {
+    if (win) win.close();
+    msg(e.message, true);
   }
 }
 
@@ -328,6 +347,7 @@ $("atNew").addEventListener("click", resetForm);
 $("atForm").addEventListener("submit", save);
 $("atPreview").addEventListener("click", preview);
 $("atDelete").addEventListener("click", remove);
+$("atOpenPage").addEventListener("click", openPage);
 $("fImage").addEventListener("change", upload);
 
 if (getKey()) start();

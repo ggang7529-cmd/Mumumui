@@ -5741,3 +5741,82 @@
   .write-discard-box p { margin: 0 0 16px; font-size: 15px; font-weight: 700; line-height: 1.5; }
   .write-discard-btns { display: flex; gap: 8px; }
   .write-discard-btns button { flex: 1; min-height: 44px; margin: 0; }
+
+/* ── 독서 트렌드 페이지(/trends/…, 2026-11-30) ──────────────────────────────────────
+   서버가 다 그리는 글 페이지(functions/trends/[slug].js, 틀은 functions/_lib/trendsPage.js).
+   휴대폰 먼저: 순위 줄은 [순위 | 표지 | 제목·저자·버튼 | 변동] 한 줄. */
+.trend-page { padding: 8px 0 72px; }
+.trend-article { max-width: 760px; margin: 0 auto; }
+.tr-draft {
+  margin: 0 0 16px; padding: 10px 14px; border-radius: var(--radius);
+  background: var(--butter); color: #151515; font-weight: 700; font-size: .9rem;
+}
+.tr-head { padding: 8px 0 4px; }
+.tr-kicker { margin: 0 0 6px; color: var(--muted); font-size: .85rem; font-weight: 700; letter-spacing: .02em; }
+.tr-head h1 {
+  margin: 0 0 12px; font-family: var(--font-display); font-weight: 400;
+  font-size: 1.65rem; line-height: 1.3; word-break: keep-all; color: var(--ink);
+}
+.tr-period { margin: 0 0 8px; color: var(--muted); font-size: .88rem; }
+.tr-summary { margin: 0 0 16px; font-size: 1.05rem; line-height: 1.65; word-break: keep-all; }
+.tr-card {
+  display: block; width: 100%; max-width: 480px; height: auto; margin: 8px 0 18px;
+  border-radius: var(--radius); box-shadow: 0 10px 22px rgba(21, 21, 21, .12);
+}
+.tr-jumps { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0; }
+.tr-jumps a {
+  padding: 6px 12px; border: 1px solid var(--line); border-radius: 99px;
+  font-size: .85rem; color: var(--ink); text-decoration: none; background: var(--surface);
+}
+.tr-section { margin-top: 40px; scroll-margin-top: 80px; }
+.tr-section h2 {
+  margin: 0 0 12px; font-family: var(--font-display); font-weight: 400;
+  font-size: 1.3rem; line-height: 1.35; color: var(--ink); word-break: keep-all;
+}
+.tr-list, .tr-picks { list-style: none; margin: 0; padding: 0; }
+.tr-row {
+  display: grid; grid-template-columns: 26px 44px 1fr auto; gap: 12px; align-items: start;
+  padding: 14px 0; border-bottom: 1px solid var(--line);
+}
+.tr-row:first-child { border-top: 1px solid var(--line); }
+.tr-rank { font-family: var(--font-display); font-size: 1.25rem; line-height: 1.2; text-align: center; color: var(--ink); }
+.tr-cover {
+  display: block; width: 44px; height: 64px; object-fit: cover; border-radius: 3px;
+  background: var(--line); box-shadow: 0 2px 6px rgba(21, 21, 21, .12);
+}
+.tr-pick .tr-cover { width: 64px; height: 93px; }
+.tr-cover--none { box-shadow: none; }
+.tr-body { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.tr-title { font-weight: 700; color: var(--ink); line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+a.tr-title { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+a.tr-title:hover { text-decoration-color: currentColor; }
+.tr-meta { color: var(--muted); font-size: .85rem; line-height: 1.45; }
+.tr-note { font-size: .85rem; color: var(--ink); font-weight: 700; }
+.tr-line-btn {
+  margin-top: 6px; padding: 5px 11px; border: 1px solid var(--ink); border-radius: 99px;
+  font-size: .78rem; font-weight: 700; color: var(--ink); text-decoration: none; background: transparent;
+}
+.tr-line-btn:hover { background: var(--ink); color: var(--paper); }
+.tr-chg { font-size: .82rem; font-weight: 700; color: var(--muted); white-space: nowrap; padding-top: 2px; }
+.tr-chg--up { color: var(--tomato); }
+.tr-chg--down { color: var(--cobalt); }
+:root[data-theme="dark"] .tr-chg--down { color: #8E9CF2; }
+.tr-chg--new { padding: 1px 7px; border-radius: 99px; background: var(--butter); color: #151515; font-size: .72rem; }
+.tr-picks { display: grid; gap: 12px; }
+.tr-pick {
+  display: flex; gap: 14px; padding: 14px; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--line);
+}
+.tr-pick-note { margin: 6px 0 0; font-size: .92rem; line-height: 1.6; word-break: keep-all; }
+.tr-source { margin: 10px 0 0; color: var(--muted); font-size: .8rem; }
+.tr-source a { color: inherit; }
+.tr-comment p { margin: 0 0 14px; line-height: 1.85; word-break: keep-all; }
+@media (min-width: 761px) {
+  .tr-head h1 { font-size: 2.1rem; }
+  .tr-section h2 { font-size: 1.5rem; }
+  .tr-row { grid-template-columns: 36px 52px 1fr auto; gap: 16px; }
+  .tr-row .tr-cover { width: 52px; height: 75px; }
+  .tr-body { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
+  .tr-body .tr-title, .tr-body .tr-note { flex-basis: 100%; }
+  .tr-pick-note { flex-basis: 100%; }
+}
