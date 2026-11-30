@@ -12,7 +12,7 @@ import {
 import { initCollage, openCollage } from "./collage.js";
 import { nicknameKey } from "./pinRules.js";
 import { withNickname, ensureNickname, openPinSheet } from "./nickAuth.js";
-import { formatAdminNickRow, renderBookOfMonth, renderBomPast, renderAlsoBooks, renderColorPicker } from "./render.js";
+import { formatAdminNickRow, renderBookOfMonth, renderBomPast, renderAlsoBooks, renderColorPicker, renderBookTrends } from "./render.js";
 import { BOOKMARK_COLORS, normalizeBookmarkColor, bookmarkColorOf } from "./bookmarkColor.js";
 import { drawShareOne, drawShareSet, saveShareCard } from "./shareCard.js";
 
@@ -726,6 +726,13 @@ export function openDetail(id) {
     .then(function (data) {
       state.also = { bookId: id, books: data.books || [] };
       if (state.view === "detail" && state.currentId === id) renderAlsoBooks();
+    })
+    .catch(function () {});
+  // 이 책이 나온 독서 트렌드 글(2026-11-30) — 이것도 책을 열 때 한 번만.
+  api("/api/books/" + encodeURIComponent(id) + "/trends")
+    .then(function (data) {
+      state.bookTrends = { bookId: id, links: data.links || [] };
+      if (state.view === "detail" && state.currentId === id) renderBookTrends();
     })
     .catch(function () {});
 }

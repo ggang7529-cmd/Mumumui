@@ -46,6 +46,7 @@ export function trendsLayout(opts) {
     "  </div>\n" +
     '  <main class="trend-page">\n' + opts.body + "\n  </main>\n" +
     "</div>\n" +
+    '<script type="module" src="/js/trends.js"></script>\n' +
     "</body>\n</html>\n";
 }
 

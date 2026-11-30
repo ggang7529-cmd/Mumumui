@@ -244,6 +244,7 @@
     <nav class="home-footer-links" aria-label="더 보기">
       <button class="text-link" id="levelGuideLink" type="button">등급 안내</button>
       <button class="text-link" id="feedbackBtn" type="button">의견 보내기</button>
+      <a class="text-link" id="trendsLink" href="/trends">이달의 독서 트렌드</a>
       <span aria-hidden="true" id="bomPastSep" hidden></span>
       <button class="text-link" id="bomPastFooter" type="button" hidden>지난 이달의 책</button>
       <span aria-hidden="true" id="adminNickSep" hidden></span>
@@ -353,6 +354,13 @@
         <section class="also-books genre-books" id="genreBooks" hidden aria-labelledby="genreBooksTitle">
           <h3 class="also-title" id="genreBooksTitle">같은 갈래의 책</h3>
           <div class="also-grid" id="genreGrid"></div>
+        </section>
+
+        <!-- 이 책이 나온 독서 트렌드 글(/trends/YYYY-MM, functions/_lib/trends.js bookTrendLinks). 없으면 숨김.
+             서버가 첫 HTML에 미리 채운다(functions/book/[id].js) — 여는 태그 문자열은 치환 대상. -->
+        <section class="book-trends" id="bookTrends" hidden aria-labelledby="bookTrendsTitle">
+          <h3 class="also-title" id="bookTrendsTitle">이 책이 나온 독서 트렌드</h3>
+          <ul class="book-trends-list" id="bookTrendsList"></ul>
         </section>
 
         <!-- 관리자만 보이는 영역(페이지 맨 아래). -->

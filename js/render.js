@@ -1826,6 +1826,7 @@ export function renderDetail() {
   document.getElementById("bomSetBtn").hidden = !isAdminMode();
   document.getElementById("adminZone").hidden = !isAdminMode();
   renderAlsoBooks();
+  renderBookTrends();
   renderRateCard();
   renderDetailSummary();
 
@@ -2633,6 +2634,35 @@ export function renderGenreBooks() {
   var picked = pickGenreBooks(state.books, current, also.map(function (b) { return b.id; }));
   document.getElementById("genreBooksTitle").textContent = "같은 갈래의 책 · " + picked.genre;
   fillRelatedGrid(box, grid, picked.books, "click_genre_book");
+}
+
+// 이 책이 나온 독서 트렌드 글(js/main.js openDetail이 받은 state.bookTrends). 아직 받는 중이면
+// 서버가 첫 HTML에 채워 둔 같은 책의 목록(data-book)은 지우지 않는다 — 함께 꽂은 책과 같은 규칙.
+export function renderBookTrends() {
+  var box = document.getElementById("bookTrends");
+  var list = document.getElementById("bookTrendsList");
+  var data = state.bookTrends;
+  if (!data || data.bookId !== state.currentId) {
+    if (list.dataset.book !== state.currentId) { box.hidden = true; list.innerHTML = ""; }
+    return;
+  }
+  delete list.dataset.book;
+  list.innerHTML = "";
+  box.hidden = !data.links.length;
+  data.links.forEach(function (t) {
+    var li = document.createElement("li");
+    var a = document.createElement("a");
+    a.href = t.href;
+    a.textContent = t.label;
+    li.appendChild(a);
+    if (t.detail) {
+      var d = document.createElement("span");
+      d.className = "book-trends-detail";
+      d.textContent = t.detail;
+      li.appendChild(d);
+    }
+    list.appendChild(li);
+  });
 }
 
 // 책갈피 색 고르는 동그라미 넷(한 줄 남기기 시트·한 줄 시트). 고른 것은 먹색 굵은 테두리.

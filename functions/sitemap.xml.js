@@ -1,5 +1,6 @@
 import { canonicalOrigin } from "./_lib/origin.js";
 import { hasLineSql } from "./_lib/lines.js";
+import { listPublishedPosts, FIXED_PAGES, loadSegmentLastmod } from "./_lib/trends.js";
 // 잘못된 값에는 예외 대신 null을 준다. new Date(x).toISOString()은 x가 undefined거나
 // NaN이거나 Date가 표현할 수 있는 범위를 벗어나면 RangeError를 던진다. 예전에는 이
 // 함수를 try/catch 바깥에서 부르고 있어서, 책 한 권의 타임스탬프만 이상해도 사이트맵
@@ -69,6 +70,29 @@ async function handle(context) {
     } catch (rowErr) {
       // 이 책만 건너뛴다.
     }
+  }
+
+  // 독서 트렌드(2026-11-30): 목록 /trends, 공개된 월별 글, 고정 페이지 4개(그 구간이 든 글이 있을 때만).
+  // lastmod: 월별 글은 고친 날, 목록은 가장 최근에 고친 글, 고정 페이지는 그 구간이 든 최신 글.
+  try {
+    var posts = await listPublishedPosts(env);
+    if (posts.length) {
+      var newest = Math.max.apply(null, posts.map(function (p) { return p.updated_at || p.created_at; }));
+      var listMod = toIsoDate(newest);
+      urls.push("<url><loc>" + escapeXml(origin + "/trends") + "</loc>" + (listMod ? "<lastmod>" + listMod + "</lastmod>" : "") + "</url>");
+      posts.forEach(function (p) {
+        var mod = toIsoDate(p.updated_at || p.created_at);
+        urls.push("<url><loc>" + escapeXml(origin + "/trends/" + p.month) + "</loc>" + (mod ? "<lastmod>" + mod + "</lastmod>" : "") + "</url>");
+      });
+      var segMods = await loadSegmentLastmod(env);
+      Object.keys(FIXED_PAGES).forEach(function (k) {
+        var ms = segMods[FIXED_PAGES[k].segment];
+        if (!ms) return;
+        var mod = toIsoDate(ms);
+        urls.push("<url><loc>" + escapeXml(origin + "/trends/" + k) + "</loc>" + (mod ? "<lastmod>" + mod + "</lastmod>" : "") + "</url>");
+      });
+    }
+  } catch (trendErr) {
   }
 
   var xml =

@@ -10,6 +10,7 @@ import { findAlsoBooks } from "../_lib/alsoBooks.js";
 import { pickGenreBooks, coverFor } from "../../js/relatedBooks.js";
 import { BOOKMARK_COLORS } from "../../js/bookmarkColor.js";
 import { ogImagePath } from "../_lib/ogCover.js";
+import { bookTrendLinks } from "../_lib/trends.js";
 
 // index.html 상단 스프라이트(<symbol id="i-…">)를 가리키는 <use> 한 벌. 이 라우트는
 // index.html을 읽어 치환하는 방식이라 스프라이트가 이미 페이지 안에 들어 있다.
@@ -338,9 +339,30 @@ export async function onRequestGet(context) {
       '<div class="also-grid" id="genreGrid" data-book="' + escapeHtml(book.id) + '">' + genrePick.books.map(relatedLinkHtml).join("") + "</div>"
     );
 
+  // 이 책이 나온 독서 트렌드 글 — 책 페이지와 트렌드 페이지를 서로 잇는 링크(2026-11-30).
+  var trendLinks = await bookTrendLinks(env, book.id);
+  if (trendLinks.length) {
+    html = html
+      .replace(
+        '<section class="book-trends" id="bookTrends" hidden aria-labelledby="bookTrendsTitle">',
+        '<section class="book-trends" id="bookTrends" aria-labelledby="bookTrendsTitle">'
+      )
+      .replace(
+        '<ul class="book-trends-list" id="bookTrendsList"></ul>',
+        '<ul class="book-trends-list" id="bookTrendsList" data-book="' + escapeHtml(book.id) + '">' +
+          trendLinks.map(bookTrendItemHtml).join("") + "</ul>"
+      );
+  }
+
   var headers = { "Content-Type": "text/html; charset=UTF-8" };
   if (noindex) headers["X-Robots-Tag"] = "noindex, follow";
   return new Response(html, { headers: headers });
+}
+
+// "이 책이 나온 독서 트렌드" 한 줄. js/render.js renderBookTrends와 같은 모양이다.
+function bookTrendItemHtml(t) {
+  return '<li><a href="' + escapeHtml(t.href) + '">' + escapeHtml(t.label) + "</a>" +
+    (t.detail ? '<span class="book-trends-detail">' + escapeHtml(t.detail) + "</span>" : "") + "</li>";
 }
 
 // 함께 꽂은 책·같은 갈래의 책 한 칸. js/render.js buildRelatedLink와 같은 모양이다.

@@ -1,0 +1,67 @@
+import { escapeHtml } from "../_lib/html.js";
+import { canonicalOrigin } from "../_lib/origin.js";
+import { listPublishedPosts, FIXED_PAGES } from "../_lib/trends.js";
+import { trendsLayout, monthLabel } from "../_lib/trendsPage.js";
+
+// /trends — 독서 트렌드 목록(2026-11-30, 4단계): 고정 페이지 4개 바로가기 + 월별 글(최신순).
+export async function onRequestGet(context) {
+  var origin = canonicalOrigin(context.request);
+  var canonical = origin + "/trends";
+  var posts = [];
+  try {
+    posts = await listPublishedPosts(context.env);
+  } catch (e) {
+    posts = [];
+  }
+
+  var fixed = Object.keys(FIXED_PAGES).map(function (k) {
+    return '<a class="tr-fixed-tile" href="/trends/' + k + '"><strong>' + FIXED_PAGES[k].who + "</strong>" +
+      "<span>요즘 많이 빌리는 책 ›</span></a>";
+  }).join("");
+  var list = posts.map(function (p) {
+    return '<li class="tr-post"><a href="/trends/' + p.month + '">' +
+      '<span class="tr-post-month">' + monthLabel(p.month) + "</span>" +
+      '<strong class="tr-post-title">' + escapeHtml(p.title) + "</strong>" +
+      (p.summary ? '<span class="tr-post-summary">' + escapeHtml(p.summary) + "</span>" : "") +
+      "</a></li>";
+  }).join("");
+
+  var body =
+    '<article class="trend-article">' +
+    '<header class="tr-head"><p class="tr-kicker">독서 트렌드</p>' +
+    "<h1>20·30대 남녀별 도서관 대출 순위 모음</h1>" +
+    '<p class="tr-summary">매달 도서관 정보나루의 공공도서관 대출 데이터로 20·30대 남녀가 많이 빌린 책과 대출이 급상승한 책을, ' +
+    "예스24 구매 트렌드와 함께 정리해요. 책을 누르면 그 책에 남긴 사람들의 한 줄을 볼 수 있어요.</p></header>" +
+    (posts.length ? '<section class="tr-section"><h2>연령·성별로 보기</h2><div class="tr-fixed">' + fixed + "</div></section>" : "") +
+    '<section class="tr-section"><h2>월별 독서 트렌드</h2>' +
+    (list ? '<ol class="tr-posts">' + list + "</ol>" : '<p class="tr-flow-note">첫 글을 준비하고 있어요.</p>') +
+    "</section></article>";
+
+  var description = "20·30대 남녀가 도서관에서 많이 빌린 책, 대출 급상승 도서, 예스24 구매 트렌드를 매달 정리한 독서 트렌드 모음" +
+    (posts[0] ? " — 최신 " + monthLabel(posts[0].month) + "." : ".");
+  var jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "독서 트렌드 - 20·30대 남녀별 도서관 대출 순위 모음",
+    description: description,
+    url: canonical,
+    isPartOf: { "@type": "WebSite", name: "책갈피", url: origin + "/" },
+    mainEntity: {
+      "@type": "ItemList",
+      itemListElement: posts.map(function (p, i) {
+        return { "@type": "ListItem", position: i + 1, url: origin + "/trends/" + p.month, name: p.title };
+      })
+    }
+  };
+  var latestCard = posts[0] && posts[0].card_image_url ? origin + posts[0].card_image_url : origin + "/og-image.png?v=2";
+  return new Response(trendsLayout({
+    title: "독서 트렌드 - 20·30대 남녀별 도서관 대출 순위 모음 | 책갈피",
+    description: description,
+    canonical: canonical,
+    ogImage: latestCard,
+    jsonLd: jsonLd,
+    // 글이 하나도 없을 때는 색인할 내용이 없다.
+    robots: posts.length ? "" : "noindex, follow",
+    body: body
+  }), { headers: { "Content-Type": "text/html; charset=UTF-8", "Cache-Control": "public, max-age=300" } });
+}

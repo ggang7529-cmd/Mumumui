@@ -100,7 +100,7 @@ async function monthlyPage(context, month) {
     (preview && !post.published ? '<p class="tr-draft">비공개 미리보기 — 아직 공개되지 않은 글이에요.</p>' : "") +
     '<article class="trend-article" data-trend-post="' + escapeHtml(post.id) + '">' +
     '<header class="tr-head">' +
-    '<p class="tr-kicker">' + label + " 독서 트렌드</p>" +
+    '<p class="tr-kicker"><a href="/trends">독서 트렌드</a> · ' + label + "</p>" +
     "<h1>" + escapeHtml(post.title) + "</h1>" +
     (post.source_note ? '<p class="tr-period">기간·출처: ' + escapeHtml(post.source_note) + "</p>" : "") +
     (post.summary ? '<p class="tr-summary">' + escapeHtml(post.summary) + "</p>" : "") +
@@ -268,7 +268,7 @@ async function fixedPage(context, slug) {
   var body =
     '<article class="trend-article" data-trend-post="' + escapeHtml(latest.post.id) + '" data-trend-segment="' + seg + '">' +
     '<header class="tr-head">' +
-    '<p class="tr-kicker">월별 도서관 대출 순위 · ' + conf.who + "</p>" +
+    '<p class="tr-kicker"><a href="/trends">독서 트렌드</a> · ' + conf.who + "</p>" +
     "<h1>" + h1 + "</h1>" +
     '<p class="tr-period">' + label + " 순위 기준 · 매달 새 순위로 바뀌어요 · 출처: 도서관 정보나루</p>" +
     "</header>" +

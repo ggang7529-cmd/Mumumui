@@ -319,3 +319,46 @@ export async function checkPreviewToken(env, month, token) {
   if (parts.length !== 2 || !Number.isFinite(exp) || exp < Date.now()) return false;
   return (await hmacHex(env.ADMIN_KEY, "trend-preview|" + month + "|" + exp)) === parts[1];
 }
+
+// 책 상세 맨 아래 "이 책이 나온 독서 트렌드"(4단계): 이 책이 들어 있는 공개 글, 최근 달부터 6개.
+// 달마다 "2026년 11월 · 30대 여성 2위 · 20대 여성 공동 4위". 표가 아직 없으면 빈 목록.
+export async function bookTrendLinks(env, bookId) {
+  var rows;
+  try {
+    rows = (await env.DB.prepare(
+      "SELECT p.month, i.segment, i.rank, (SELECT count(*) FROM trend_items j WHERE j.post_id = i.post_id " +
+      "AND j.segment = i.segment AND j.rank = i.rank) AS same FROM trend_items i JOIN trend_posts p ON p.id = i.post_id " +
+      "WHERE i.book_id = ?1 AND p.published = 1 ORDER BY p.month DESC, i.pos"
+    ).bind(bookId).all()).results || [];
+  } catch (e) {
+    return [];
+  }
+  var byMonth = [];
+  var seen = {};
+  rows.forEach(function (r) {
+    if (!seen[r.month]) {
+      if (byMonth.length >= 6) return;
+      seen[r.month] = { month: r.month, href: "/trends/" + r.month + "#" + r.segment, parts: [] };
+      byMonth.push(seen[r.month]);
+    }
+    var label = SEGMENT_LABELS[r.segment];
+    var where = r.segment === "yes24" ? "예스24에서 눈에 띈 책" : r.segment === "surge" ? "대출 급상승 " + r.rank + "위"
+      : label + " " + (r.same > 1 ? "공동 " : "") + r.rank + "위";
+    if (seen[r.month].parts.indexOf(where) === -1) seen[r.month].parts.push(where);
+  });
+  return byMonth.map(function (m) {
+    var mm = m.month.split("-");
+    return { month: m.month, href: m.href, label: mm[0] + "년 " + Number(mm[1]) + "월 독서 트렌드", detail: m.parts.join(" · ") };
+  });
+}
+
+// 사이트맵: 구간마다 그 구간이 든 공개 글 중 가장 최근에 고친 시각 — 고정 페이지 lastmod.
+export async function loadSegmentLastmod(env) {
+  var rows = (await env.DB.prepare(
+    "SELECT i.segment, max(p.updated_at) AS mod FROM trend_items i JOIN trend_posts p ON p.id = i.post_id " +
+    "WHERE p.published = 1 GROUP BY i.segment"
+  ).all()).results || [];
+  var out = {};
+  rows.forEach(function (r) { out[r.segment] = r.mod; });
+  return out;
+}
