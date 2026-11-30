@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>독서 트렌드 관리 | 책갈피</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>
+  try { if (localStorage.getItem("chaekgalpi_theme") === "dark") document.documentElement.setAttribute("data-theme", "dark"); } catch (e) {}
+</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="/css/style.css">
+<!-- 관리자 전용 화면(2026-11-30, 독서 트렌드 1단계). 공개 페이지가 아니라 사이트 CSS의 토큰만
+     빌려 쓰고 모양은 이 안에서 따로 잡는다. 색인 제외(meta + _headers의 /admin/*). -->
+<style>
+  .at { max-width: 860px; margin: 0 auto; padding: 24px 16px 80px; }
+  .at h1 { font-family: var(--font-display, inherit); font-size: 1.6rem; margin: 0 0 4px; }
+  .at h2 { font-size: 1.1rem; margin: 28px 0 10px; }
+  .at a { color: inherit; }
+  .at-lead { color: var(--muted); margin: 0 0 20px; font-size: .92rem; }
+  .at-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .at label { display: block; font-weight: 700; font-size: .9rem; margin: 14px 0 6px; }
+  .at label small { font-weight: 400; color: var(--muted); }
+  .at input[type=text], .at input[type=password], .at input[type=url], .at textarea {
+    width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
+  .at textarea { min-height: 120px; resize: vertical; }
+  .at textarea.at-json { min-height: 260px; font-family: ui-monospace, Menlo, monospace; font-size: .82rem; }
+  .at-btn { padding: 10px 16px; border-radius: 8px; border: 1px solid var(--ink); background: var(--surface);
+    color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+  .at-btn.primary { background: var(--ink); color: var(--paper); }
+  .at-btn.danger { border-color: var(--danger); color: var(--danger); }
+  .at-btn:disabled { opacity: .5; cursor: default; }
+  .at-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
+  .at-list li { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .at-list .grow { flex: 1; min-width: 0; }
+  .at-badge { font-size: .75rem; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+  .at-badge.on { background: var(--mint); color: #151515; border-color: transparent; }
+  .at-msg { margin: 14px 0; padding: 10px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); white-space: pre-line; }
+  .at-msg.err { border-color: var(--danger); color: var(--danger); }
+  .at-card { margin-top: 8px; max-width: 220px; border-radius: 8px; display: block; }
+  .at-actions { position: sticky; bottom: 0; background: var(--paper); padding: 12px 0; margin-top: 20px;
+    border-top: 1px solid var(--line); display: flex; gap: 8px; flex-wrap: wrap; }
+  .at-prev h3 { font-size: 1rem; margin: 22px 0 8px; }
+  .at-prev ol { list-style: none; padding: 0; margin: 0; }
+  .at-prev li { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
+  .at-prev .rk { width: 2em; text-align: right; font-weight: 700; }
+  .at-prev img, .at-prev .nocover { width: 34px; height: 50px; object-fit: cover; border-radius: 3px; background: var(--line); flex: none; }
+  .at-prev .meta { color: var(--muted); font-size: .8rem; }
+  .at-prev .ok { color: #1a7f4b; font-size: .8rem; }
+  .at-prev .no { color: var(--danger); font-size: .8rem; }
+  .at-check { display: flex; gap: 8px; align-items: center; font-weight: 700; margin-top: 16px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main class="at">
+  <p><a href="/">← 책갈피 홈</a></p>
+  <h1>독서 트렌드 관리</h1>
+  <p class="at-lead">매달 도서관 대출·예스24 구매 트렌드 글을 쓰고 고칩니다. 같은 달을 다시 저장하면 덮어씁니다.</p>
+
+  <section id="atLogin" hidden>
+    <label for="atKey">관리자 비밀번호</label>
+    <div class="at-row">
+      <input type="password" id="atKey" autocomplete="current-password" style="flex:1">
+      <button class="at-btn primary" id="atLoginBtn" type="button">들어가기</button>
+    </div>
+  </section>
+
+  <section id="atMain" hidden>
+    <h2>글 목록</h2>
+    <ul class="at-list" id="atList"></ul>
+    <p><button class="at-btn" id="atNew" type="button">+ 새 글</button></p>
+
+    <h2 id="atFormTitle">새 글</h2>
+    <form id="atForm" autocomplete="off">
+      <label for="fMonth">월 <small>YYYY-MM</small></label>
+      <input type="text" id="fMonth" placeholder="2026-11" inputmode="numeric" maxlength="7">
+
+      <label for="fTitle">제목</label>
+      <input type="text" id="fTitle" maxlength="200" placeholder="2026년 11월 20·30대 도서관 대출 순위 (남녀별)">
+
+      <label for="fSummary">한 줄 요약</label>
+      <input type="text" id="fSummary" maxlength="300">
+
+      <label for="fComment">운영자 코멘트 <small>스레드 글 붙여넣기 — 빈 줄로 문단이 나뉩니다</small></label>
+      <textarea id="fComment" maxlength="5000"></textarea>
+
+      <label for="fSource">출처 메모 <small>비우면 JSON의 source</small></label>
+      <input type="text" id="fSource" maxlength="200" placeholder="도서관 정보나루 (2026.11.01~11.30)">
+
+      <label for="fYes24">예스24 원문 링크 <small>글마다 하나</small></label>
+      <input type="url" id="fYes24" maxlength="500" placeholder="https://www.yes24.com/...">
+
+      <label for="fImage">카드 이미지 <small>JPG·PNG — 긴 변 1440px로 줄여서 올립니다</small></label>
+      <input type="file" id="fImage" accept="image/jpeg,image/png,image/webp">
+      <input type="hidden" id="fImageUrl">
+      <div id="fImagePreview"></div>
+
+      <label for="fJson">순위 데이터 JSON <small>통째로 붙여넣기</small></label>
+      <textarea id="fJson" class="at-json" spellcheck="false" placeholder='{"month":"2026-11","source":"…","segments":{"f20":[{"rank":1,"title":"…","author":"…","isbn":"…","count":1234,"prev_rank":3}]}}'></textarea>
+
+      <label class="at-check"><input type="checkbox" id="fPublished"> 공개</label>
+
+      <div id="atMsg" class="at-msg" hidden></div>
+
+      <div class="at-actions">
+        <button class="at-btn" type="button" id="atPreview">미리보기</button>
+        <button class="at-btn primary" type="submit" id="atSave">저장</button>
+        <button class="at-btn danger" type="button" id="atDelete" hidden>이 글 삭제</button>
+      </div>
+    </form>
+
+    <section class="at-prev" id="atPrev" hidden></section>
+  </section>
+</main>
+<script type="module" src="/js/adminTrends.js"></script>
+</body>
+</html>

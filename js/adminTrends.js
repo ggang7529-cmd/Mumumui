@@ -1,0 +1,334 @@
+import { SEGMENTS, SEGMENT_LABELS } from "./trendSegments.js";
+
+// /admin/trends — 독서 트렌드 글 쓰기(관리자, 2026-11-30). 비밀번호는 사이트 관리자 모드와 같은
+// localStorage 칸(chaekgalpi_admin_key, js/api.js)을 쓴다 — 홈에서 관리자 모드를 켰다면 바로 들어온다.
+var KEY_STORAGE = "chaekgalpi_admin_key";
+var $ = function (id) { return document.getElementById(id); };
+var current = null; // 불러온 글의 month
+
+function getKey() {
+  try { return localStorage.getItem(KEY_STORAGE) || ""; } catch (e) { return ""; }
+}
+
+async function call(method, path, body, raw) {
+  var headers = { "X-Admin-Key": getKey() };
+  var opts = { method: method, headers: headers };
+  if (raw) {
+    headers["Content-Type"] = raw.type;
+    opts.body = raw;
+  } else if (body) {
+    headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  var res = await fetch(path, opts);
+  var data = {};
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) {
+    var err = new Error(data.error || "요청에 실패했어요 (" + res.status + ")");
+    err.data = data;
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+function msg(text, isErr) {
+  var el = $("atMsg");
+  el.hidden = !text;
+  el.textContent = text || "";
+  el.classList.toggle("err", !!isErr);
+}
+
+function showLogin() {
+  $("atLogin").hidden = false;
+  $("atMain").hidden = true;
+  $("atKey").focus();
+}
+
+async function login() {
+  var key = $("atKey").value.trim();
+  if (!key) return;
+  var res = await fetch("/api/admin/verify", { method: "POST", headers: { "X-Admin-Key": key } });
+  if (!res.ok) {
+    var d = {};
+    try { d = await res.json(); } catch (e) {}
+    alert(d.error || "비밀번호가 틀렸어요.");
+    return;
+  }
+  try { localStorage.setItem(KEY_STORAGE, key); } catch (e) {}
+  start();
+}
+
+async function loadList() {
+  var data = await call("GET", "/api/admin/trends");
+  var ul = $("atList");
+  ul.innerHTML = "";
+  if (!data.posts.length) {
+    var empty = document.createElement("li");
+    empty.textContent = "아직 글이 없어요.";
+    ul.appendChild(empty);
+  }
+  data.posts.forEach(function (p) {
+    var li = document.createElement("li");
+    var grow = document.createElement("div");
+    grow.className = "grow";
+    grow.textContent = p.month + " · " + p.title + " (" + p.itemCount + "권)";
+    var badge = document.createElement("span");
+    badge.className = "at-badge" + (p.published ? " on" : "");
+    badge.textContent = p.published ? "공개" : "비공개";
+    var btn = document.createElement("button");
+    btn.className = "at-btn";
+    btn.type = "button";
+    btn.textContent = "불러오기";
+    btn.addEventListener("click", function () { loadPost(p.month); });
+    li.append(grow, badge, btn);
+    ul.appendChild(li);
+  });
+}
+
+function resetForm() {
+  current = null;
+  $("atForm").reset();
+  $("fImageUrl").value = "";
+  $("fImagePreview").innerHTML = "";
+  $("atFormTitle").textContent = "새 글";
+  $("atDelete").hidden = true;
+  $("atPrev").hidden = true;
+  msg("");
+}
+
+function showImage(url) {
+  $("fImageUrl").value = url || "";
+  var box = $("fImagePreview");
+  box.innerHTML = "";
+  if (!url) return;
+  var img = document.createElement("img");
+  img.className = "at-card";
+  img.src = url;
+  img.alt = "카드 이미지 미리보기";
+  var rm = document.createElement("button");
+  rm.type = "button";
+  rm.className = "at-btn";
+  rm.textContent = "이미지 빼기";
+  rm.addEventListener("click", function () { showImage(""); $("fImage").value = ""; });
+  box.append(img, rm);
+}
+
+async function loadPost(month) {
+  try {
+    var data = await call("GET", "/api/admin/trends?month=" + encodeURIComponent(month));
+    var p = data.post;
+    current = p.month;
+    $("fMonth").value = p.month;
+    $("fTitle").value = p.title;
+    $("fSummary").value = p.summary;
+    $("fComment").value = p.comment;
+    $("fSource").value = p.sourceNote;
+    $("fYes24").value = p.yes24Url;
+    $("fPublished").checked = p.published;
+    $("fJson").value = data.json;
+    showImage(p.cardImageUrl);
+    $("atFormTitle").textContent = p.month + " 글 고치기";
+    $("atDelete").hidden = false;
+    msg("");
+    renderPreview(p.month, data.items, null);
+    $("atFormTitle").scrollIntoView({ behavior: "smooth" });
+  } catch (e) {
+    msg(e.message, true);
+  }
+}
+
+function formBody(dry) {
+  return {
+    month: $("fMonth").value.trim(),
+    title: $("fTitle").value.trim(),
+    summary: $("fSummary").value.trim(),
+    comment: $("fComment").value,
+    sourceNote: $("fSource").value.trim(),
+    yes24Url: $("fYes24").value.trim(),
+    cardImageUrl: $("fImageUrl").value,
+    published: $("fPublished").checked,
+    json: $("fJson").value,
+    dry: !!dry
+  };
+}
+
+function summaryText(s) {
+  var parts = SEGMENTS.filter(function (k) { return s.bySegment[k]; }).map(function (k) {
+    return SEGMENT_LABELS[k] + " " + s.bySegment[k];
+  });
+  return "책 " + s.total + "권 · 책갈피와 연결 " + s.matched + "권 · 연결 안 됨 " + (s.total - s.matched) + "권\n" + parts.join(" / ");
+}
+
+// 미리보기: 구간별 순위와 책갈피 연결 여부. 공개 페이지 모양은 2단계에서 붙는다.
+function renderPreview(month, items, summary) {
+  var box = $("atPrev");
+  box.innerHTML = "";
+  box.hidden = false;
+  var h = document.createElement("h2");
+  h.textContent = "미리보기 · " + month + (summary ? "" : " (저장된 내용)");
+  box.appendChild(h);
+  SEGMENTS.forEach(function (seg) {
+    var list = items.filter(function (it) { return it.segment === seg; });
+    if (!list.length) return;
+    var h3 = document.createElement("h3");
+    h3.textContent = SEGMENT_LABELS[seg] + " (" + list.length + ")";
+    var ol = document.createElement("ol");
+    list.forEach(function (it) {
+      var li = document.createElement("li");
+      var rk = document.createElement("span");
+      rk.className = "rk";
+      rk.textContent = it.rank;
+      var cover;
+      if (it.cover) {
+        cover = document.createElement("img");
+        cover.src = it.cover;
+        cover.alt = "";
+        cover.loading = "lazy";
+      } else {
+        cover = document.createElement("span");
+        cover.className = "nocover";
+      }
+      var body = document.createElement("div");
+      body.style.flex = "1";
+      body.style.minWidth = "0";
+      var t = document.createElement("div");
+      t.textContent = it.title;
+      var meta = document.createElement("div");
+      meta.className = "meta";
+      var bits = [it.author || "저자 없음"];
+      if (it.count !== null && it.count !== undefined) bits.push("대출 " + it.count);
+      if (seg !== "surge" && seg !== "yes24") bits.push(it.prev_rank ? "지난달 " + it.prev_rank + "위" : "NEW");
+      if (it.change_note) bits.push(it.change_note);
+      meta.textContent = bits.join(" · ");
+      var st = document.createElement("div");
+      if (it.book_id) {
+        st.className = "ok";
+        var a = document.createElement("a");
+        a.href = "/book/" + encodeURIComponent(it.book_id);
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = "책갈피 책 페이지와 연결됨 ›";
+        st.appendChild(a);
+      } else {
+        st.className = "no";
+        st.textContent = "책갈피에 없는 책 → 페이지에서 \"첫 한 줄 남기기\"로 연결";
+      }
+      body.append(t, meta, st);
+      li.append(rk, cover, body);
+      ol.appendChild(li);
+    });
+    box.append(h3, ol);
+  });
+}
+
+async function preview() {
+  msg("확인하는 중…");
+  try {
+    var data = await call("POST", "/api/admin/trends", formBody(true));
+    if (!$("fSource").value.trim() && data.sourceFromJson) $("fSource").placeholder = data.sourceFromJson;
+    msg("미리보기 (아직 저장 안 됨)\n" + summaryText(data.summary));
+    renderPreview(data.month, data.items, data.summary);
+    $("atPrev").scrollIntoView({ behavior: "smooth" });
+  } catch (e) {
+    msg((e.data && e.data.errors ? e.data.errors.join("\n") : e.message), true);
+  }
+}
+
+async function save(ev) {
+  ev.preventDefault();
+  $("atSave").disabled = true;
+  msg("저장하는 중… (책갈피에 없는 책은 표지를 받아오느라 몇 초 걸릴 수 있어요)");
+  try {
+    var data = await call("POST", "/api/admin/trends", formBody(false));
+    current = data.month;
+    $("atFormTitle").textContent = data.month + " 글 고치기";
+    $("atDelete").hidden = false;
+    msg("저장했어요" + ($("fPublished").checked ? " (공개)" : " (비공개)") + "\n" + summaryText(data.summary));
+    renderPreview(data.month, data.items, data.summary);
+    loadList();
+  } catch (e) {
+    msg((e.data && e.data.errors ? e.data.errors.join("\n") : e.message), true);
+  } finally {
+    $("atSave").disabled = false;
+  }
+}
+
+async function remove() {
+  if (!current) return;
+  if (!confirm(current + " 글을 지울까요? 되돌릴 수 없어요.")) return;
+  try {
+    await call("DELETE", "/api/admin/trends?month=" + encodeURIComponent(current));
+    resetForm();
+    msg("지웠어요.");
+    loadList();
+  } catch (e) {
+    msg(e.message, true);
+  }
+}
+
+// 긴 변 1440px JPEG로 줄인다(D1 한 행에 넣으므로 작게).
+function shrink(file) {
+  return new Promise(function (resolve, reject) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      var max = 1440;
+      var scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      var w = Math.round(img.naturalWidth * scale);
+      var h = Math.round(img.naturalHeight * scale);
+      var c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      var ctx = c.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      c.toBlob(function (b) { b ? resolve(b) : reject(new Error("이미지를 줄이지 못했어요.")); }, "image/jpeg", 0.86);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("이미지를 읽지 못했어요.")); };
+    img.src = url;
+  });
+}
+
+async function upload() {
+  var file = $("fImage").files[0];
+  if (!file) return;
+  msg("이미지 올리는 중…");
+  try {
+    var blob = await shrink(file);
+    var data = await call("POST", "/api/admin/trend-image", null, blob);
+    showImage(data.url);
+    msg("이미지를 올렸어요. 저장을 눌러야 글에 붙어요.");
+  } catch (e) {
+    msg(e.message, true);
+  }
+}
+
+async function start() {
+  $("atLogin").hidden = true;
+  $("atMain").hidden = false;
+  try {
+    await loadList();
+  } catch (e) {
+    if (e.status === 403) {
+      try { localStorage.removeItem(KEY_STORAGE); } catch (x) {}
+      showLogin();
+      return;
+    }
+    msg(e.message, true);
+  }
+}
+
+$("atLoginBtn").addEventListener("click", login);
+$("atKey").addEventListener("keydown", function (e) { if (e.key === "Enter") login(); });
+$("atNew").addEventListener("click", resetForm);
+$("atForm").addEventListener("submit", save);
+$("atPreview").addEventListener("click", preview);
+$("atDelete").addEventListener("click", remove);
+$("fImage").addEventListener("change", upload);
+
+if (getKey()) start();
+else showLogin();
