@@ -1,4 +1,4 @@
-import { bookKey, sameIsbn } from "../../js/bookIdentity.js";
+import { bookKey, sameIsbn, titleKey, firstAuthorKey } from "../../js/bookIdentity.js";
 import { extractIsbn13 } from "./bookClass.js";
 import { SEGMENTS, SEGMENT_LABELS } from "../../js/trendSegments.js";
 
@@ -151,37 +151,60 @@ export async function matchBooks(env, items) {
   return items;
 }
 
-// 책갈피에 없는 책의 표지 썸네일 — 카카오 책 검색을 ISBN으로. 무료 요금제는 요청당 하위 요청이
-// 50개까지라 한 번 저장에 최대 limit권만, 이미 받아 둔 표지(같은 ISBN)는 다시 받지 않는다.
+// 책갈피에 없는 책의 표지 썸네일 — 카카오 책 검색. ISBN이 있으면 ISBN으로, 없으면 제목으로 찾되
+// 정규화 제목(titleKey)과 첫 저자(firstAuthorKey)가 둘 다 같은 결과만 받는다(2026-11-30 — 엉뚱한
+// 책 표지가 붙는 것보다 회색 칸이 낫다). 제목으로 찾은 책은 ISBN도 채워 둔다(다음 달과 같은 책인지
+// 가리고 JSON-LD에 싣는 데 쓰임). 무료 요금제는 요청당 하위 요청이 50개까지라 한 번 저장에 최대
+// limit번만 묻고, 이미 받아 둔 표지(같은 ISBN, 또는 같은 제목+저자)는 다시 받지 않는다.
+// known: { "i:<isbn13>": {cover, isbn}, "k:<bookKey>": {cover, isbn} }
+async function kakaoSearch(env, query, target) {
+  var ctrl = new AbortController();
+  var t = setTimeout(function () { ctrl.abort(); }, 3000);
+  try {
+    var res = await fetch("https://dapi.kakao.com/v3/search/book?target=" + target + "&size=10&query=" + encodeURIComponent(query), {
+      headers: { Authorization: "KakaoAK " + env.KAKAO_REST_API_KEY },
+      signal: ctrl.signal
+    });
+    return res.ok ? ((await res.json()).documents || []) : [];
+  } catch (e) {
+    return [];
+  } finally {
+    clearTimeout(t);
+  }
+}
+
 export async function fillCovers(env, items, known, limit) {
   if (!env.KAKAO_REST_API_KEY) return 0;
-  var fetched = 0;
+  var asked = 0;
   var cache = {};
   for (var i = 0; i < items.length; i++) {
     var it = items[i];
     if (it.book_id || it.cover) continue;
     var isbn13 = extractIsbn13(it.isbn) || (/^\d{10}$/.test(it.isbn || "") ? it.isbn : null);
-    if (!isbn13) continue;
-    if (known[isbn13]) { it.cover = known[isbn13]; continue; }
-    if (cache[isbn13] !== undefined) { it.cover = cache[isbn13]; continue; }
-    if (fetched >= limit) continue;
-    fetched++;
-    try {
-      var ctrl = new AbortController();
-      var t = setTimeout(function () { ctrl.abort(); }, 3000);
-      var res = await fetch("https://dapi.kakao.com/v3/search/book?target=isbn&size=1&query=" + isbn13, {
-        headers: { Authorization: "KakaoAK " + env.KAKAO_REST_API_KEY },
-        signal: ctrl.signal
-      });
-      clearTimeout(t);
-      var doc = res.ok ? ((await res.json()).documents || [])[0] : null;
-      cache[isbn13] = (doc && doc.thumbnail) || null;
-    } catch (e) {
-      cache[isbn13] = null;
+    var key = isbn13 ? "i:" + isbn13 : (it.author ? "k:" + bookKey(it.title, it.author) : null);
+    if (!key) continue;
+    var hit = known[key] || cache[key];
+    if (hit === undefined && asked < limit) {
+      asked++;
+      hit = null;
+      if (isbn13) {
+        var doc = (await kakaoSearch(env, isbn13, "isbn"))[0];
+        if (doc && doc.thumbnail) hit = { cover: doc.thumbnail, isbn: null };
+      } else {
+        var tk = titleKey(it.title);
+        var ak = firstAuthorKey(it.author);
+        var docs = (await kakaoSearch(env, it.title, "title")).filter(function (d) {
+          return d.thumbnail && titleKey(d.title) === tk && firstAuthorKey((d.authors || []).join(", ")) === ak;
+        });
+        if (docs.length) hit = { cover: docs[0].thumbnail, isbn: docs[0].isbn || null };
+      }
+      cache[key] = hit;
     }
-    it.cover = cache[isbn13];
+    if (!hit) continue;
+    it.cover = hit.cover;
+    if (!it.isbn && hit.isbn) it.isbn = hit.isbn;
   }
-  return fetched;
+  return asked;
 }
 
 // ── 공개 페이지용 읽기 ─────────────────────────────────────────────────────────────

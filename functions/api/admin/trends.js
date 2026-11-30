@@ -1,4 +1,5 @@
 import { json, newId } from "../../_lib/db.js";
+import { bookKey } from "../../../js/bookIdentity.js";
 import { checkRateLimit } from "../../_lib/rateLimit.js";
 import { ensureTrends, parseTrendJson, matchBooks, fillCovers, validMonth, SEGMENTS, makePreviewToken } from "../../_lib/trends.js";
 
@@ -112,15 +113,25 @@ export async function onRequestPost(context) {
   var items = await matchBooks(env, parsed.items);
   var existing = await env.DB.prepare("SELECT id, created_at FROM trend_posts WHERE month = ?1").bind(month).first();
 
-  // 이미 받아 둔 표지(같은 ISBN)는 다시 받지 않는다.
+  // 이미 받아 둔 표지(같은 ISBN, 또는 같은 제목+저자)는 다시 받지 않는다.
   var known = {};
-  var prev = (await env.DB.prepare("SELECT isbn, cover FROM trend_items WHERE cover IS NOT NULL AND isbn IS NOT NULL").all()).results || [];
+  var prev = (await env.DB.prepare("SELECT title, author, isbn, cover FROM trend_items WHERE cover IS NOT NULL").all()).results || [];
   prev.forEach(function (r) {
-    var m = String(r.isbn).match(/\d{13}/);
-    if (m) known[m[0]] = r.cover;
+    var hit = { cover: r.cover, isbn: r.isbn || null };
+    var m = String(r.isbn || "").match(/\d{13}/);
+    if (m) known["i:" + m[0]] = hit;
+    if (r.author) known["k:" + bookKey(r.title, r.author)] = hit;
   });
-  if (!body.dry) await fillCovers(env, items, known, 30);
-  else items.forEach(function (it) { if (!it.book_id) { var m = String(it.isbn || "").match(/\d{13}/); if (m && known[m[0]]) it.cover = known[m[0]]; } });
+  if (!body.dry) {
+    await fillCovers(env, items, known, 30);
+  } else {
+    items.forEach(function (it) {
+      if (it.book_id) return;
+      var m = String(it.isbn || "").match(/\d{13}/);
+      var hit = (m && known["i:" + m[0]]) || (it.author && known["k:" + bookKey(it.title, it.author)]);
+      if (hit) it.cover = hit.cover;
+    });
+  }
 
   var summary = {
     total: items.length,
