@@ -5820,3 +5820,24 @@ a.tr-title:hover { text-decoration-color: currentColor; }
   .tr-body .tr-title, .tr-body .tr-note { flex-basis: 100%; }
   .tr-pick-note { flex-basis: 100%; }
 }
+
+/* 고정 페이지(/trends/20s-women 등, 3단계) — 여러 달 흐름·달별 1위·지난 순위 */
+.tr-streak {
+  display: inline-block; margin-top: 2px; padding: 1px 8px; border-radius: 99px;
+  background: var(--mint); color: #151515; font-size: .74rem; font-weight: 700;
+}
+.tr-flow { margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.tr-flow h3 { margin: 0 0 8px; font-size: 1rem; }
+.tr-flow ul { margin: 0; padding: 0; list-style: none; }
+.tr-flow li { padding: 6px 0; line-height: 1.5; border-top: 1px dashed var(--line); }
+.tr-flow li:first-child { border-top: 0; }
+.tr-flow .tr-chg { padding-top: 0; }
+.tr-flow-note { margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.6; }
+.tr-firsts { list-style: none; margin: 0; padding: 0; }
+.tr-firsts li { display: flex; gap: 12px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.tr-firsts li:first-child { border-top: 1px solid var(--line); }
+.tr-month { flex: none; width: 7.5em; font-weight: 700; color: var(--ink); }
+.tr-first { min-width: 0; }
+.tr-archive { margin: 0; padding-left: 1.1em; line-height: 1.9; }
+.tr-archive a, .tr-others a { color: var(--ink); }
+.tr-others { margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 8px 12px; color: var(--muted); font-size: .9rem; }

@@ -1,12 +1,11 @@
 import { escapeHtml } from "../_lib/html.js";
 import { canonicalOrigin } from "../_lib/origin.js";
-import { loadTrendPost, checkPreviewToken, validMonth } from "../_lib/trends.js";
+import { loadTrendPost, checkPreviewToken, validMonth, loadSegmentHistory, listPublishedPosts, trendItemKey, isPrevMonth, FIXED_PAGES } from "../_lib/trends.js";
 import { SEGMENTS, SEGMENT_LABELS } from "../../js/trendSegments.js";
-import { extractIsbn13 } from "../_lib/bookClass.js";
-import { trendsLayout, changeHtml, lineHref, coverHtml, titleHtml, monthLabel } from "../_lib/trendsPage.js";
+import { trendsLayout, coverHtml, titleHtml, monthLabel, lineButton, loanRow, itemListLd } from "../_lib/trendsPage.js";
 
 // /trends/2026-11 — 월별 독서 트렌드(2026-11-30, 2단계). 서버가 다 그린다(검색엔진이 읽는 글).
-// 3단계의 고정 페이지(/trends/20s-women 등)도 이 라우트로 들어온다.
+// 3단계의 고정 페이지(/trends/20s-women 등)도 이 라우트로 들어온다(아래 fixedPage).
 var LOAN_SEGMENTS = ["f20", "m20", "f30", "m30"];
 var LIST_LIMIT = 10;
 var YES24_LIMIT = 5;
@@ -20,24 +19,7 @@ function paragraphs(text) {
     .map(function (p) { return "<p>" + escapeHtml(p).replace(/\n/g, "<br>") + "</p>"; }).join("\n");
 }
 
-function lineButton(it, segment) {
-  return '<a class="tr-line-btn" href="' + escapeHtml(lineHref(it)) + '" data-line-book="' + escapeHtml(it.book_id || "") +
-    '" data-segment="' + segment + '">' + (it.book_id ? "읽어봤다면 한 줄 남기기" : "읽어봤다면 첫 한 줄 남기기") + "</a>";
-}
 
-function loanRow(it, segment, showChange) {
-  var meta = [escapeHtml(it.author || "")];
-  if (it.count !== null && it.count !== undefined) meta.push("대출 " + Number(it.count).toLocaleString("ko-KR") + "회");
-  return '<li class="tr-row">' +
-    '<span class="tr-rank" aria-label="' + it.rank + '위">' + it.rank + "</span>" +
-    coverHtml(it, 44) +
-    '<div class="tr-body">' + titleHtml(it, segment) +
-    '<span class="tr-meta">' + meta.filter(Boolean).join(" · ") + "</span>" +
-    (it.change_note ? '<span class="tr-note">' + escapeHtml(it.change_note) + "</span>" : "") +
-    lineButton(it, segment) + "</div>" +
-    (showChange ? changeHtml(it.rank, it.prev_rank) : "") +
-    "</li>";
-}
 
 function yes24Card(it) {
   return '<li class="tr-pick">' + coverHtml(it, 64) +
@@ -52,22 +34,6 @@ function sectionHeading(seg) {
   return SEGMENT_LABELS[seg] + "이 많이 빌린 책";
 }
 
-function itemListLd(seg, list, month, origin) {
-  return {
-    "@type": "ItemList",
-    name: monthLabel(month) + " " + SEGMENT_LABELS[seg] + (seg === "yes24" ? "" : " 도서관 대출 순위"),
-    itemListOrder: "https://schema.org/ItemListOrderAscending",
-    numberOfItems: list.length,
-    itemListElement: list.map(function (it, i) {
-      var book = { "@type": "Book", name: it.title };
-      if (it.author) book.author = { "@type": "Person", name: it.author };
-      var isbn = extractIsbn13(it.isbn);
-      if (isbn) book.isbn = isbn;
-      if (it.book_id) book.url = origin + "/book/" + encodeURIComponent(it.book_id);
-      return { "@type": "ListItem", position: seg === "yes24" ? i + 1 : it.rank, item: book };
-    })
-  };
-}
 
 function describe(month, bySeg) {
   var bits = [];
@@ -180,8 +146,160 @@ async function monthlyPage(context, month) {
   return new Response(html, { headers: headers });
 }
 
+
+// ── 고정 페이지(2026-11-30, 3단계) ────────────────────────────────────────────────
+// /trends/20s-women 등 — 늘 가장 최근 달의 그 구간 TOP 10. 월별 페이지와 겹치지 않게 여러 달을
+// 비교한 값(연속 TOP 10 개월 수, 새로 진입, 가장 많이 오름, 달별 1위)을 서버에서 계산해 붙인다.
+var HISTORY_MONTHS = 6;
+
+// 각 책이 최근 몇 달 연속으로 TOP 10에 있었는지(이번 달 포함). 달이 비면(글이 없는 달) 끊긴다.
+function streaks(history) {
+  var out = {};
+  var tops = history.map(function (m) {
+    var set = {};
+    m.items.forEach(function (it) { if (it.rank <= LIST_LIMIT) set[trendItemKey(it)] = true; });
+    return set;
+  });
+  history[0].items.forEach(function (it) {
+    if (it.rank > LIST_LIMIT) return;
+    var k = trendItemKey(it);
+    var n = 1;
+    for (var i = 1; i < history.length; i++) {
+      if (!isPrevMonth(history[i].post.month, history[i - 1].post.month) || !tops[i][k]) break;
+      n++;
+    }
+    out[k] = n;
+  });
+  return out;
+}
+
+// 지난달 순위: 지난달 글이 있으면 거기서 찾고(30위까지 저장돼 있음), 없으면 붙여넣은 prev_rank.
+function prevRankOf(it, prevMonth) {
+  if (prevMonth) {
+    var k = trendItemKey(it);
+    var hit = prevMonth.items.filter(function (p) { return trendItemKey(p) === k; })[0];
+    return hit ? hit.rank : null;
+  }
+  return it.prev_rank === undefined ? null : it.prev_rank;
+}
+
+function miniBook(it, segment) {
+  return titleHtml(it, segment) + (it.author ? '<span class="tr-meta"> · ' + escapeHtml(it.author) + "</span>" : "");
+}
+
+async function fixedPage(context, slug) {
+  var conf = FIXED_PAGES[slug];
+  var seg = conf.segment;
+  var history = await loadSegmentHistory(context, seg, HISTORY_MONTHS);
+  if (!history.length) return notFound();
+  var origin = canonicalOrigin(context.request);
+  var canonical = origin + "/trends/" + slug;
+  var latest = history[0];
+  var month = latest.post.month;
+  var label = monthLabel(month);
+  var prevMonth = history[1] && isPrevMonth(history[1].post.month, month) ? history[1] : null;
+  var top = latest.items.filter(function (it) { return it.rank <= LIST_LIMIT; });
+  var streak = streaks(history);
+
+  // 이번 달 TOP 10 — 줄마다 "N개월 연속"을 덧붙인다.
+  var rows = top.map(function (it) {
+    var n = streak[trendItemKey(it)] || 1;
+    var prev = prevRankOf(it, prevMonth);
+    var shown = Object.assign({}, it, { prev_rank: prev });
+    var extra = n >= 2 ? '<span class="tr-streak">' + n + "개월 연속 TOP 10</span>" : "";
+    return loanRow(shown, seg, true, extra);
+  }).join("");
+
+  // 여러 달 흐름
+  var longest = top.map(function (it) { return { it: it, n: streak[trendItemKey(it)] || 1 }; })
+    .filter(function (x) { return x.n >= 2; })
+    .sort(function (a, b) { return b.n - a.n || a.it.rank - b.it.rank; });
+  var fresh = top.filter(function (it) { return prevRankOf(it, prevMonth) === null; });
+  var risers = top.map(function (it) {
+    var prev = prevRankOf(it, prevMonth);
+    return { it: it, up: prev === null ? 0 : prev - it.rank, prev: prev };
+  }).filter(function (x) { return x.up > 0; }).sort(function (a, b) { return b.up - a.up || a.it.rank - b.it.rank; }).slice(0, 3);
+
+  var flow = [];
+  if (longest.length) {
+    flow.push('<div class="tr-flow"><h3>몇 달째 TOP 10에 있는 책</h3><ul>' + longest.map(function (x) {
+      return "<li>" + miniBook(x.it, seg) + ' <span class="tr-streak">' + x.n + "개월 연속</span></li>";
+    }).join("") + "</ul></div>");
+  }
+  if (fresh.length) {
+    flow.push('<div class="tr-flow"><h3>' + label + "에 새로 들어온 책</h3><ul>" + fresh.map(function (it) {
+      return "<li>" + miniBook(it, seg) + ' <span class="tr-meta">' + it.rank + "위로 진입</span></li>";
+    }).join("") + "</ul></div>");
+  }
+  if (risers.length) {
+    flow.push('<div class="tr-flow"><h3>가장 많이 오른 책</h3><ul>' + risers.map(function (x) {
+      return "<li>" + miniBook(x.it, seg) + ' <span class="tr-chg tr-chg--up">' + x.prev + "위 → " + x.it.rank + "위 ▲" + x.up + "</span></li>";
+    }).join("") + "</ul></div>");
+  }
+  if (history.length < 2) {
+    flow.push('<p class="tr-flow-note">여러 달 비교는 다음 달 순위부터 쌓여요. 지금은 ' + label + " 순위의 지난달 대비만 보여드려요.</p>");
+  }
+
+  // 달별 1위
+  var firsts = history.map(function (m) {
+    var one = m.items.filter(function (it) { return it.rank === 1; })[0];
+    if (!one) return "";
+    return '<li><a class="tr-month" href="/trends/' + m.post.month + '">' + monthLabel(m.post.month) + "</a>" +
+      '<span class="tr-first">' + miniBook(one, seg) + "</span></li>";
+  }).join("");
+
+  // 지난 월별 순위·다른 연령·성별
+  var posts = await listPublishedPosts(context.env);
+  var archive = posts.map(function (p) {
+    return '<li><a href="/trends/' + p.month + '">' + escapeHtml(p.title) + "</a></li>";
+  }).join("");
+  var others = Object.keys(FIXED_PAGES).filter(function (k) { return k !== slug; }).map(function (k) {
+    return '<a href="/trends/' + k + '">' + FIXED_PAGES[k].who + "</a>";
+  }).join("");
+
+  var h1 = conf.who + "이 요즘 많이 빌리는 책";
+  var title = h1 + " - 월별 도서관 대출 순위 | 책갈피";
+  var description = (label + " 기준 " + conf.who + " 도서관 대출 TOP 10: " +
+    top.slice(0, 3).map(function (it) { return it.rank + "위 『" + it.title + "』"; }).join(", ") +
+    ". 몇 달째 순위에 있는 책, 새로 오른 책, 최근 " + history.length + "개월 1위까지 — 도서관 정보나루 기준.").slice(0, 300);
+
+  var body =
+    '<article class="trend-article" data-trend-post="' + escapeHtml(latest.post.id) + '" data-trend-segment="' + seg + '">' +
+    '<header class="tr-head">' +
+    '<p class="tr-kicker">월별 도서관 대출 순위 · ' + conf.who + "</p>" +
+    "<h1>" + h1 + "</h1>" +
+    '<p class="tr-period">' + label + " 순위 기준 · 매달 새 순위로 바뀌어요 · 출처: 도서관 정보나루</p>" +
+    "</header>" +
+    '<section class="tr-section" id="top10"><h2>' + label + " " + conf.who + " 대출 TOP 10</h2>" +
+    '<ol class="tr-list">' + rows + "</ol>" +
+    '<p class="tr-source">출처: 도서관 정보나루 · <a href="/trends/' + month + '">' + label + " 전체 순위 보기</a></p></section>" +
+    '<section class="tr-section" id="flow"><h2>여러 달 흐름</h2>' + flow.join("") + "</section>" +
+    (firsts && history.length >= 2 ? '<section class="tr-section" id="firsts"><h2>최근 ' + history.length + "개월 " + conf.who + ' 1위</h2><ol class="tr-firsts">' + firsts + "</ol></section>" : "") +
+    '<section class="tr-section" id="archive"><h2>지난 월별 순위</h2><ul class="tr-archive">' + archive + "</ul>" +
+    '<p class="tr-others">다른 연령·성별: ' + others + "</p></section>" +
+    "</article>";
+
+  var cardAbs = latest.post.card_image_url ? origin + latest.post.card_image_url : origin + "/og-image.png?v=2";
+  var jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [{
+      "@type": "CollectionPage",
+      name: h1,
+      description: description,
+      url: canonical,
+      dateModified: new Date(latest.post.updated_at).toISOString(),
+      isPartOf: { "@type": "WebSite", name: "책갈피", url: origin + "/" }
+    }, itemListLd(seg, top, month, origin)]
+  };
+  return new Response(trendsLayout({
+    title: title, description: description, canonical: canonical, ogImage: cardAbs, ogImageAlt: h1,
+    jsonLd: jsonLd, body: body
+  }), { headers: { "Content-Type": "text/html; charset=UTF-8", "Cache-Control": "public, max-age=300" } });
+}
+
 export async function onRequestGet(context) {
   var slug = String(context.params.slug || "");
   if (validMonth(slug)) return monthlyPage(context, slug);
+  if (Object.prototype.hasOwnProperty.call(FIXED_PAGES, slug)) return fixedPage(context, slug);
   return notFound();
 }

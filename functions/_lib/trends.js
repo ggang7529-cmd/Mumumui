@@ -159,23 +159,81 @@ export async function loadTrendPost(context, month, opts) {
     "SELECT i.*, b.title AS book_title, b.cover AS book_cover FROM trend_items i LEFT JOIN books b ON b.id = i.book_id " +
     "WHERE i.post_id = ?1"
   ).bind(post.id).all()).results || [];
-  var loose = items.filter(function (it) { return !it.book_id; });
-  if (loose.length) {
-    var probe = loose.map(function (it) { return { title: it.title, author: it.author, isbn: it.isbn, ref: it }; });
-    await matchBooks(env, probe);
-    var updates = [];
-    probe.forEach(function (p) {
-      if (!p.book_id) return;
-      p.ref.book_id = p.book_id;
-      p.ref.book_cover = p.book_cover;
-      p.ref.book_title = p.book_title;
-      updates.push(env.DB.prepare("UPDATE trend_items SET book_id = ?1 WHERE post_id = ?2 AND segment = ?3 AND rank = ?4")
-        .bind(p.book_id, post.id, p.ref.segment, p.ref.rank));
-    });
-    if (updates.length && context.waitUntil) context.waitUntil(env.DB.batch(updates));
-  }
+  await attachMissingBooks(context, items);
   items.sort(function (a, b) { return SEGMENTS.indexOf(a.segment) - SEGMENTS.indexOf(b.segment) || a.rank - b.rank; });
   return { post: post, items: items };
+}
+
+
+// book_id가 빈 행을 지금의 books와 다시 맞춰 보고, 이어진 것은 표에도 써 둔다(waitUntil).
+// 행마다 post_id·segment·rank가 있어야 한다.
+async function attachMissingBooks(context, items) {
+  var env = context.env;
+  var loose = items.filter(function (it) { return !it.book_id; });
+  if (!loose.length) return;
+  var probe = loose.map(function (it) { return { title: it.title, author: it.author, isbn: it.isbn, ref: it }; });
+  await matchBooks(env, probe);
+  var updates = [];
+  probe.forEach(function (p) {
+    if (!p.book_id) return;
+    p.ref.book_id = p.book_id;
+    p.ref.book_cover = p.book_cover;
+    p.ref.book_title = p.book_title;
+    updates.push(env.DB.prepare("UPDATE trend_items SET book_id = ?1 WHERE post_id = ?2 AND segment = ?3 AND rank = ?4")
+      .bind(p.book_id, p.ref.post_id, p.ref.segment, p.ref.rank));
+  });
+  if (updates.length && context.waitUntil) context.waitUntil(env.DB.batch(updates));
+}
+
+// 공개된 글 목록(월 최신순) — 목록 페이지·고정 페이지의 "지난 월별 순위"·사이트맵이 쓴다.
+export async function listPublishedPosts(env) {
+  await ensureTrends(env);
+  return (await env.DB.prepare(
+    "SELECT id, month, title, summary, card_image_url, created_at, updated_at FROM trend_posts WHERE published = 1 ORDER BY month DESC"
+  ).all()).results || [];
+}
+
+// 고정 페이지용: 한 구간의 최근 몇 달(공개 글만, 최신순) 순위.
+// 반환 [{post, items}] — items는 rank 순, 책갈피 책 정보 포함.
+export async function loadSegmentHistory(context, segment, months) {
+  var env = context.env;
+  var posts = (await listPublishedPosts(env)).slice(0, months);
+  if (!posts.length) return [];
+  var ids = posts.map(function (p) { return p.id; });
+  var marks = ids.map(function (_, i) { return "?" + (i + 2); }).join(", ");
+  var stmt = env.DB.prepare(
+    "SELECT i.*, b.title AS book_title, b.cover AS book_cover FROM trend_items i LEFT JOIN books b ON b.id = i.book_id " +
+    "WHERE i.segment = ?1 AND i.post_id IN (" + marks + ") ORDER BY i.rank"
+  );
+  var rows = (await stmt.bind.apply(stmt, [segment].concat(ids)).all()).results || [];
+  // 최신 달 것만 다시 매칭한다(화면 링크가 걸리는 건 그 달 TOP 10과 1위 목록뿐이라).
+  await attachMissingBooks(context, rows.filter(function (r) { return r.post_id === ids[0]; }));
+  return posts.map(function (p) {
+    return { post: p, items: rows.filter(function (r) { return r.post_id === p.id; }) };
+  }).filter(function (m) { return m.items.length; });
+}
+
+// 고정 페이지(/trends/20s-women 등) — 주소 → 구간.
+export var FIXED_PAGES = {
+  "20s-women": { segment: "f20", who: "20대 여성" },
+  "20s-men": { segment: "m20", who: "20대 남성" },
+  "30s-women": { segment: "f30", who: "30대 여성" },
+  "30s-men": { segment: "m30", who: "30대 남성" }
+};
+
+// 같은 책인지 가리는 열쇠: 책갈피 책 → ISBN13 → 정규화 제목+첫 저자.
+export function trendItemKey(it) {
+  if (it.book_id) return "b:" + it.book_id;
+  var isbn = extractIsbn13(it.isbn);
+  if (isbn) return "i:" + isbn;
+  return "k:" + bookKey(it.title, it.author);
+}
+
+// "2026-11"과 "2026-10"처럼 바로 앞 달인지.
+export function isPrevMonth(prev, cur) {
+  var a = prev.split("-").map(Number);
+  var b = cur.split("-").map(Number);
+  return (b[0] * 12 + b[1]) - (a[0] * 12 + a[1]) === 1;
 }
 
 // ── 공개 전 미리보기 열쇠 ─────────────────────────────────────────────────────────

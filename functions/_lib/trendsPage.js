@@ -1,4 +1,6 @@
 import { escapeHtml } from "./html.js";
+import { extractIsbn13 } from "./bookClass.js";
+import { SEGMENT_LABELS } from "../../js/trendSegments.js";
 
 // 독서 트렌드 페이지(/trends…)의 HTML 틀(2026-11-30). index.html을 재활용하지 않는다 — 거기엔
 // 시트·대화상자가 여럿 들어 있어 "모달·숨김 UI를 첫 HTML에 넣지 않는다"를 지킬 수 없고, 앱 js가
@@ -82,4 +84,40 @@ export function titleHtml(it, segment) {
 export function monthLabel(month) {
   var m = String(month).match(/^(\d{4})-(\d{2})$/);
   return m ? m[1] + "년 " + Number(m[2]) + "월" : month;
+}
+
+// 순위 한 줄·"읽어봤다면 한 줄 남기기"·구간 ItemList — 월별 페이지와 고정 페이지가 같이 쓴다.
+export function lineButton(it, segment) {
+  return '<a class="tr-line-btn" href="' + escapeHtml(lineHref(it)) + '" data-line-book="' + escapeHtml(it.book_id || "") +
+    '" data-segment="' + segment + '">' + (it.book_id ? "읽어봤다면 한 줄 남기기" : "읽어봤다면 첫 한 줄 남기기") + "</a>";
+}
+export function loanRow(it, segment, showChange, extra) {
+  var meta = [escapeHtml(it.author || "")];
+  if (it.count !== null && it.count !== undefined) meta.push("대출 " + Number(it.count).toLocaleString("ko-KR") + "회");
+  return '<li class="tr-row">' +
+    '<span class="tr-rank" aria-label="' + it.rank + '위">' + it.rank + "</span>" +
+    coverHtml(it, 44) +
+    '<div class="tr-body">' + titleHtml(it, segment) +
+    '<span class="tr-meta">' + meta.filter(Boolean).join(" · ") + "</span>" +
+    (it.change_note ? '<span class="tr-note">' + escapeHtml(it.change_note) + "</span>" : "") +
+    (extra || "") +
+    lineButton(it, segment) + "</div>" +
+    (showChange ? changeHtml(it.rank, it.prev_rank) : "") +
+    "</li>";
+}
+export function itemListLd(seg, list, month, origin) {
+  return {
+    "@type": "ItemList",
+    name: monthLabel(month) + " " + SEGMENT_LABELS[seg] + (seg === "yes24" ? "" : " 도서관 대출 순위"),
+    itemListOrder: "https://schema.org/ItemListOrderAscending",
+    numberOfItems: list.length,
+    itemListElement: list.map(function (it, i) {
+      var book = { "@type": "Book", name: it.title };
+      if (it.author) book.author = { "@type": "Person", name: it.author };
+      var isbn = extractIsbn13(it.isbn);
+      if (isbn) book.isbn = isbn;
+      if (it.book_id) book.url = origin + "/book/" + encodeURIComponent(it.book_id);
+      return { "@type": "ListItem", position: seg === "yes24" ? i + 1 : it.rank, item: book };
+    })
+  };
 }
