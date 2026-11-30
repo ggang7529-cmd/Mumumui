@@ -23,6 +23,9 @@ export function trendsLayout(opts) {
     '<meta property="og:description" content="' + e(opts.description) + '">\n' +
     '<meta property="og:url" content="' + e(opts.canonical) + '">\n' +
     '<meta property="og:image" content="' + e(opts.ogImage) + '">\n' +
+    // 공유 그림은 늘 1200x630이다(카드를 가로로 맞춘 /og/trend/… 또는 기본 og-image.png).
+    '<meta property="og:image:width" content="1200">\n' +
+    '<meta property="og:image:height" content="630">\n' +
     (opts.ogImageAlt ? '<meta property="og:image:alt" content="' + e(opts.ogImageAlt) + '">\n' : "") +
     '<meta name="twitter:card" content="summary_large_image">\n' +
     '<meta name="twitter:image" content="' + e(opts.ogImage) + '">\n' +

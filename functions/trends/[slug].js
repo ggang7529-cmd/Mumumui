@@ -1,5 +1,6 @@
 import { escapeHtml } from "../_lib/html.js";
 import { canonicalOrigin } from "../_lib/origin.js";
+import { ogTrendPath } from "../_lib/ogCover.js";
 import { loadTrendPost, checkPreviewToken, validMonth, loadSegmentHistory, listPublishedPosts, trendItemKey, isPrevMonth, FIXED_PAGES } from "../_lib/trends.js";
 import { SEGMENTS, SEGMENT_LABELS } from "../../js/trendSegments.js";
 import { trendsLayout, coverHtml, titleHtml, monthLabel, lineButton, loanRow, itemListLd, markTies } from "../_lib/trendsPage.js";
@@ -67,7 +68,8 @@ async function monthlyPage(context, month) {
   var bySeg = {};
   data.items.forEach(function (it) { (bySeg[it.segment] = bySeg[it.segment] || []).push(it); });
 
-  var cardAbs = post.card_image_url ? origin + post.card_image_url : origin + "/og-image.png?v=2";
+  // 공유 그림은 카드를 가로 1200x630으로 맞춘 것(/og/trend/…), 없으면 기본 그림. 둘 다 1200x630.
+  var cardAbs = post.card_image_url ? origin + ogTrendPath(month, post.card_image_url) : origin + "/og-image.png?v=2";
   var sections = [];
   var ld = [];
   SEGMENTS.forEach(function (seg) {
@@ -123,7 +125,7 @@ async function monthlyPage(context, month) {
       description: description,
       datePublished: new Date(post.created_at).toISOString(),
       dateModified: new Date(post.updated_at).toISOString(),
-      image: [cardAbs],
+      image: post.card_image_url ? [cardAbs, origin + post.card_image_url] : [cardAbs],
       mainEntityOfPage: canonical,
       author: { "@type": "Organization", name: "책갈피", url: origin + "/" },
       publisher: { "@type": "Organization", name: "책갈피", url: origin + "/",
@@ -287,7 +289,7 @@ async function fixedPage(context, slug) {
     '<p class="tr-others">다른 연령·성별: ' + others + "</p></section>" +
     "</article>";
 
-  var cardAbs = latest.post.card_image_url ? origin + latest.post.card_image_url : origin + "/og-image.png?v=2";
+  var cardAbs = latest.post.card_image_url ? origin + ogTrendPath(month, latest.post.card_image_url) : origin + "/og-image.png?v=2";
   var jsonLd = {
     "@context": "https://schema.org",
     "@graph": [{

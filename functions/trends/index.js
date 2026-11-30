@@ -2,6 +2,7 @@ import { escapeHtml } from "../_lib/html.js";
 import { canonicalOrigin } from "../_lib/origin.js";
 import { listPublishedPosts, FIXED_PAGES } from "../_lib/trends.js";
 import { trendsLayout, monthLabel } from "../_lib/trendsPage.js";
+import { ogTrendPath } from "../_lib/ogCover.js";
 
 // /trends — 독서 트렌드 목록(2026-11-30, 4단계): 고정 페이지 4개 바로가기 + 월별 글(최신순).
 export async function onRequestGet(context) {
@@ -53,7 +54,7 @@ export async function onRequestGet(context) {
       })
     }
   };
-  var latestCard = posts[0] && posts[0].card_image_url ? origin + posts[0].card_image_url : origin + "/og-image.png?v=2";
+  var latestCard = posts[0] && posts[0].card_image_url ? origin + ogTrendPath(posts[0].month, posts[0].card_image_url) : origin + "/og-image.png?v=2";
   return new Response(trendsLayout({
     title: "독서 트렌드 - 20·30대 남녀별 도서관 대출 순위 모음 | 책갈피",
     description: description,
