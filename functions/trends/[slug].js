@@ -43,8 +43,14 @@ function describe(month, bySeg) {
   });
   var surge = (bySeg.surge || [])[0];
   if (surge) bits.push("대출 급상승 『" + surge.title + "』");
-  var head = monthLabel(month) + " 20·30대 남녀별 도서관 대출 순위. ";
-  return (head + bits.join(", ") + " — 도서관 정보나루 기준, 예스24 구매 트렌드와 함께.").slice(0, 300);
+  // 실제로 든 구간만 말한다 — 30대만 있는 글에 "20·30대", 예스24가 없는 글에 "예스24와 함께"라고
+  // 쓰면 검색 결과 문구가 내용과 어긋난다.
+  var ages = ["20", "30"].filter(function (a) {
+    return (bySeg["f" + a] || []).length || (bySeg["m" + a] || []).length;
+  });
+  var head = monthLabel(month) + " " + (ages.length ? ages.join("·") + "대 " : "") + "남녀별 도서관 대출 순위. ";
+  var tail = " — 도서관 정보나루 기준" + ((bySeg.yes24 || []).length ? ", 예스24 구매 트렌드와 함께." : ".");
+  return (head + bits.join(", ") + tail).slice(0, 300);
 }
 
 async function monthlyPage(context, month) {
