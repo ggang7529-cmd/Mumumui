@@ -17,16 +17,17 @@ CREATE TABLE IF NOT EXISTS trend_posts (
 CREATE TABLE IF NOT EXISTS trend_items (
   post_id TEXT NOT NULL,
   segment TEXT NOT NULL,
+  pos INTEGER NOT NULL,              -- 구간 안 순서. 공동 순위(같은 rank)도 줄마다 다름
   rank INTEGER NOT NULL,
   title TEXT NOT NULL,
   author TEXT,
   isbn TEXT,
   count INTEGER,
-  prev_rank INTEGER,
+  prev_rank INTEGER,                 -- NULL = NEW, 0 = 지난달에도 있었지만 순위 모름(JSON "?")
   change_note TEXT,
   book_id TEXT,
   cover TEXT,
-  PRIMARY KEY (post_id, segment, rank)
+  PRIMARY KEY (post_id, segment, pos)
 );
 CREATE INDEX IF NOT EXISTS idx_trend_items_book ON trend_items (book_id);
 CREATE INDEX IF NOT EXISTS idx_trend_items_isbn ON trend_items (isbn);

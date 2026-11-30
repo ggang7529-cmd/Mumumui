@@ -8,9 +8,9 @@ var CREATE = [
   "CREATE TABLE IF NOT EXISTS trend_posts (id TEXT PRIMARY KEY, month TEXT NOT NULL UNIQUE, title TEXT NOT NULL, " +
     "summary TEXT, comment TEXT, source_note TEXT, card_image_url TEXT, yes24_url TEXT, " +
     "published INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS trend_items (post_id TEXT NOT NULL, segment TEXT NOT NULL, rank INTEGER NOT NULL, " +
-    "title TEXT NOT NULL, author TEXT, isbn TEXT, count INTEGER, prev_rank INTEGER, change_note TEXT, book_id TEXT, " +
-    "cover TEXT, PRIMARY KEY (post_id, segment, rank))",
+  "CREATE TABLE IF NOT EXISTS trend_items (post_id TEXT NOT NULL, segment TEXT NOT NULL, pos INTEGER NOT NULL, " +
+    "rank INTEGER NOT NULL, title TEXT NOT NULL, author TEXT, isbn TEXT, count INTEGER, prev_rank INTEGER, change_note TEXT, " +
+    "book_id TEXT, cover TEXT, PRIMARY KEY (post_id, segment, pos))",
   "CREATE INDEX IF NOT EXISTS idx_trend_items_book ON trend_items (book_id)",
   "CREATE INDEX IF NOT EXISTS idx_trend_items_isbn ON trend_items (isbn)",
   "CREATE TABLE IF NOT EXISTS trend_images (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data BLOB NOT NULL, created_at INTEGER NOT NULL)"
@@ -18,7 +18,34 @@ var CREATE = [
 
 export async function ensureTrends(env) {
   await env.DB.batch(CREATE.map(function (s) { return env.DB.prepare(s); }));
+  await migrateItemsPos(env);
 }
+
+// 공동 순위(2026-11-30): 처음 만든 trend_items는 PK가 (post, segment, rank)라 같은 순위를 둘 넣을 수
+// 없었다. 순서 칸 pos를 따로 두고 PK를 (post, segment, pos)로 바꾼다 — SQLite는 PK를 고칠 수 없어
+// 새 표로 옮긴다. 이미 바뀐 표면 PRAGMA 한 번으로 끝난다.
+var posChecked = false;
+async function migrateItemsPos(env) {
+  if (posChecked) return;
+  var cols = (await env.DB.prepare("PRAGMA table_info(trend_items)").all()).results || [];
+  if (cols.some(function (c) { return c.name === "pos"; })) { posChecked = true; return; }
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE trend_items_v2 (post_id TEXT NOT NULL, segment TEXT NOT NULL, pos INTEGER NOT NULL, " +
+      "rank INTEGER NOT NULL, title TEXT NOT NULL, author TEXT, isbn TEXT, count INTEGER, prev_rank INTEGER, change_note TEXT, " +
+      "book_id TEXT, cover TEXT, PRIMARY KEY (post_id, segment, pos))"),
+    env.DB.prepare("INSERT INTO trend_items_v2 (post_id, segment, pos, rank, title, author, isbn, count, prev_rank, change_note, book_id, cover) " +
+      "SELECT post_id, segment, rank, rank, title, author, isbn, count, prev_rank, change_note, book_id, cover FROM trend_items"),
+    env.DB.prepare("DROP TABLE trend_items"),
+    env.DB.prepare("ALTER TABLE trend_items_v2 RENAME TO trend_items"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_trend_items_book ON trend_items (book_id)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_trend_items_isbn ON trend_items (isbn)")
+  ]);
+  posChecked = true;
+}
+
+// prev_rank의 뜻: null = 지난달 순위에 없던 책(NEW), 0 = 지난달에도 있었지만 몇 위였는지 모름
+// (JSON에 "?"), 1 이상 = 지난달 순위.
+export var PREV_UNKNOWN = 0;
 
 export { SEGMENTS, SEGMENT_LABELS };
 var MAX_PER_SEGMENT = 30;
@@ -54,14 +81,18 @@ export function parseTrendJson(raw) {
     var list = segs[seg];
     if (!Array.isArray(list)) { errors.push(seg + "는 배열이어야 해요."); return; }
     if (list.length > MAX_PER_SEGMENT) errors.push(seg + ": " + MAX_PER_SEGMENT + "권까지만 넣을 수 있어요.");
-    var seen = {};
     list.slice(0, MAX_PER_SEGMENT).forEach(function (it, i) {
       var where = seg + " " + (i + 1) + "번째";
       if (!it || typeof it !== "object") { errors.push(where + ": 항목이 비어 있어요."); return; }
       var rank = intOrNull(it.rank);
       if (rank === null || rank < 1 || rank > 100) { errors.push(where + ": rank가 1~100 숫자가 아니에요."); return; }
-      if (seen[rank]) { errors.push(where + ": rank " + rank + "가 겹쳐요."); return; }
-      seen[rank] = true;
+      // 같은 rank는 공동 순위로 받는다(2026-11-30).
+      var prev = null;
+      if (typeof it.prev_rank === "string" && it.prev_rank.trim() === "?") prev = PREV_UNKNOWN;
+      else if (it.prev_rank !== undefined && it.prev_rank !== null && it.prev_rank !== "") {
+        prev = intOrNull(it.prev_rank);
+        if (prev === null || prev < 1) { errors.push(where + ": prev_rank는 1 이상 숫자나 \"?\"여야 해요."); return; }
+      }
       var title = str(it.title, 200);
       if (!title) { errors.push(where + ": title이 비어 있어요."); return; }
       items.push({
@@ -71,14 +102,22 @@ export function parseTrendJson(raw) {
         author: str(it.author, 200) || null,
         isbn: str(it.isbn, 40).replace(/[^0-9Xx ]/g, "") || null,
         count: intOrNull(it.count),
-        prev_rank: intOrNull(it.prev_rank),
+        prev_rank: prev,
+        order: i,
         change_note: str(it.change_note, 300) || null
       });
     });
   });
   if (!items.length && !errors.length) errors.push("segments에 책이 하나도 없어요.");
   items.sort(function (a, b) {
-    return SEGMENTS.indexOf(a.segment) - SEGMENTS.indexOf(b.segment) || a.rank - b.rank;
+    return SEGMENTS.indexOf(a.segment) - SEGMENTS.indexOf(b.segment) || a.rank - b.rank || a.order - b.order;
+  });
+  // pos = 구간 안의 순서(1부터). 공동 순위도 줄마다 다른 pos를 갖는다.
+  var count = {};
+  items.forEach(function (it) {
+    count[it.segment] = (count[it.segment] || 0) + 1;
+    it.pos = count[it.segment];
+    delete it.order;
   });
   return {
     errors: errors,
@@ -160,13 +199,13 @@ export async function loadTrendPost(context, month, opts) {
     "WHERE i.post_id = ?1"
   ).bind(post.id).all()).results || [];
   await attachMissingBooks(context, items);
-  items.sort(function (a, b) { return SEGMENTS.indexOf(a.segment) - SEGMENTS.indexOf(b.segment) || a.rank - b.rank; });
+  items.sort(function (a, b) { return SEGMENTS.indexOf(a.segment) - SEGMENTS.indexOf(b.segment) || a.pos - b.pos; });
   return { post: post, items: items };
 }
 
 
 // book_id가 빈 행을 지금의 books와 다시 맞춰 보고, 이어진 것은 표에도 써 둔다(waitUntil).
-// 행마다 post_id·segment·rank가 있어야 한다.
+// 행마다 post_id·segment·pos가 있어야 한다.
 async function attachMissingBooks(context, items) {
   var env = context.env;
   var loose = items.filter(function (it) { return !it.book_id; });
@@ -179,8 +218,8 @@ async function attachMissingBooks(context, items) {
     p.ref.book_id = p.book_id;
     p.ref.book_cover = p.book_cover;
     p.ref.book_title = p.book_title;
-    updates.push(env.DB.prepare("UPDATE trend_items SET book_id = ?1 WHERE post_id = ?2 AND segment = ?3 AND rank = ?4")
-      .bind(p.book_id, p.ref.post_id, p.ref.segment, p.ref.rank));
+    updates.push(env.DB.prepare("UPDATE trend_items SET book_id = ?1 WHERE post_id = ?2 AND segment = ?3 AND pos = ?4")
+      .bind(p.book_id, p.ref.post_id, p.ref.segment, p.ref.pos));
   });
   if (updates.length && context.waitUntil) context.waitUntil(env.DB.batch(updates));
 }
@@ -203,7 +242,7 @@ export async function loadSegmentHistory(context, segment, months) {
   var marks = ids.map(function (_, i) { return "?" + (i + 2); }).join(", ");
   var stmt = env.DB.prepare(
     "SELECT i.*, b.title AS book_title, b.cover AS book_cover FROM trend_items i LEFT JOIN books b ON b.id = i.book_id " +
-    "WHERE i.segment = ?1 AND i.post_id IN (" + marks + ") ORDER BY i.rank"
+    "WHERE i.segment = ?1 AND i.post_id IN (" + marks + ") ORDER BY i.pos"
   );
   var rows = (await stmt.bind.apply(stmt, [segment].concat(ids)).all()).results || [];
   // 최신 달 것만 다시 매칭한다(화면 링크가 걸리는 건 그 달 TOP 10과 1위 목록뿐이라).

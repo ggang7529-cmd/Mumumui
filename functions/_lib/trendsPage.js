@@ -49,9 +49,11 @@ export function trendsLayout(opts) {
     "</body>\n</html>\n";
 }
 
-// 지난달 대비: ▲3 / ▼2 / – / NEW. 글자로도 읽히게 aria-label을 단다.
+// 지난달 대비: ▲3 / ▼2 / – / NEW. 글자로도 읽히게 aria-label을 단다. prev 0("?")은 지난달에도
+// 있었지만 순위를 모르는 책이라 아무것도 그리지 않는다.
 export function changeHtml(rank, prev) {
   if (prev === null || prev === undefined) return '<span class="tr-chg tr-chg--new">NEW</span>';
+  if (prev === 0) return '<span class="tr-chg"></span>';
   if (prev > rank) return '<span class="tr-chg tr-chg--up" aria-label="지난달보다 ' + (prev - rank) + '계단 올라감">▲' + (prev - rank) + "</span>";
   if (prev < rank) return '<span class="tr-chg tr-chg--down" aria-label="지난달보다 ' + (rank - prev) + '계단 내려감">▼' + (rank - prev) + "</span>";
   return '<span class="tr-chg" aria-label="지난달과 같음">–</span>';
@@ -95,7 +97,8 @@ export function loanRow(it, segment, showChange, extra) {
   var meta = [escapeHtml(it.author || "")];
   if (it.count !== null && it.count !== undefined) meta.push("대출 " + Number(it.count).toLocaleString("ko-KR") + "회");
   return '<li class="tr-row">' +
-    '<span class="tr-rank" aria-label="' + it.rank + '위">' + it.rank + "</span>" +
+    '<span class="tr-rank" aria-label="' + (it.tie ? "공동 " : "") + it.rank + '위">' + it.rank +
+    (it.tie ? '<small class="tr-tie" aria-hidden="true">공동</small>' : "") + "</span>" +
     coverHtml(it, 44) +
     '<div class="tr-body">' + titleHtml(it, segment) +
     '<span class="tr-meta">' + meta.filter(Boolean).join(" · ") + "</span>" +
@@ -117,7 +120,16 @@ export function itemListLd(seg, list, month, origin) {
       var isbn = extractIsbn13(it.isbn);
       if (isbn) book.isbn = isbn;
       if (it.book_id) book.url = origin + "/book/" + encodeURIComponent(it.book_id);
-      return { "@type": "ListItem", position: seg === "yes24" ? i + 1 : it.rank, item: book };
+      // position은 목록 안 순서(공동 순위가 있어도 겹치지 않게).
+      return { "@type": "ListItem", position: i + 1, item: book };
     })
   };
+}
+
+// 같은 rank가 둘 이상이면 공동 순위 표시(it.tie). 목록을 받은 그대로 고친다.
+export function markTies(list) {
+  var n = {};
+  list.forEach(function (it) { n[it.rank] = (n[it.rank] || 0) + 1; });
+  list.forEach(function (it) { it.tie = n[it.rank] > 1; });
+  return list;
 }

@@ -2,7 +2,7 @@ import { escapeHtml } from "../_lib/html.js";
 import { canonicalOrigin } from "../_lib/origin.js";
 import { loadTrendPost, checkPreviewToken, validMonth, loadSegmentHistory, listPublishedPosts, trendItemKey, isPrevMonth, FIXED_PAGES } from "../_lib/trends.js";
 import { SEGMENTS, SEGMENT_LABELS } from "../../js/trendSegments.js";
-import { trendsLayout, coverHtml, titleHtml, monthLabel, lineButton, loanRow, itemListLd } from "../_lib/trendsPage.js";
+import { trendsLayout, coverHtml, titleHtml, monthLabel, lineButton, loanRow, itemListLd, markTies } from "../_lib/trendsPage.js";
 
 // /trends/2026-11 — 월별 독서 트렌드(2026-11-30, 2단계). 서버가 다 그린다(검색엔진이 읽는 글).
 // 3단계의 고정 페이지(/trends/20s-women 등)도 이 라우트로 들어온다(아래 fixedPage).
@@ -76,7 +76,7 @@ async function monthlyPage(context, month) {
           ? ' · <a href="' + escapeHtml(post.yes24_url) + '" rel="nofollow noopener" target="_blank">원문 보기</a>' : "") +
         "</p></section>");
     } else {
-      list = list.slice(0, LIST_LIMIT);
+      list = markTies(list.filter(function (it) { return it.rank <= LIST_LIMIT; }));
       sections.push('<section class="tr-section" id="' + seg + '">' +
         "<h2>" + sectionHeading(seg) + "</h2>" +
         '<ol class="tr-list">' + list.map(function (it) { return loanRow(it, seg, seg !== "surge"); }).join("") + "</ol>" +
@@ -174,6 +174,7 @@ function streaks(history) {
 }
 
 // 지난달 순위: 지난달 글이 있으면 거기서 찾고(30위까지 저장돼 있음), 없으면 붙여넣은 prev_rank.
+// null = NEW, 0 = 지난달에도 있었지만 순위 모름("?"), 1 이상 = 지난달 순위.
 function prevRankOf(it, prevMonth) {
   if (prevMonth) {
     var k = trendItemKey(it);
@@ -198,7 +199,7 @@ async function fixedPage(context, slug) {
   var month = latest.post.month;
   var label = monthLabel(month);
   var prevMonth = history[1] && isPrevMonth(history[1].post.month, month) ? history[1] : null;
-  var top = latest.items.filter(function (it) { return it.rank <= LIST_LIMIT; });
+  var top = markTies(latest.items.filter(function (it) { return it.rank <= LIST_LIMIT; }));
   var streak = streaks(history);
 
   // 이번 달 TOP 10 — 줄마다 "N개월 연속"을 덧붙인다.
@@ -217,7 +218,7 @@ async function fixedPage(context, slug) {
   var fresh = top.filter(function (it) { return prevRankOf(it, prevMonth) === null; });
   var risers = top.map(function (it) {
     var prev = prevRankOf(it, prevMonth);
-    return { it: it, up: prev === null ? 0 : prev - it.rank, prev: prev };
+    return { it: it, up: prev ? prev - it.rank : 0, prev: prev };
   }).filter(function (x) { return x.up > 0; }).sort(function (a, b) { return b.up - a.up || a.it.rank - b.it.rank; }).slice(0, 3);
 
   var flow = [];
@@ -242,10 +243,11 @@ async function fixedPage(context, slug) {
 
   // 달별 1위
   var firsts = history.map(function (m) {
-    var one = m.items.filter(function (it) { return it.rank === 1; })[0];
-    if (!one) return "";
+    var ones = m.items.filter(function (it) { return it.rank === 1; });
+    if (!ones.length) return "";
     return '<li><a class="tr-month" href="/trends/' + m.post.month + '">' + monthLabel(m.post.month) + "</a>" +
-      '<span class="tr-first">' + miniBook(one, seg) + "</span></li>";
+      '<span class="tr-first">' + ones.map(function (one) { return miniBook(one, seg); }).join("<br>") +
+      (ones.length > 1 ? ' <span class="tr-meta">(공동 1위)</span>' : "") + "</span></li>";
   }).join("");
 
   // 지난 월별 순위·다른 연령·성별

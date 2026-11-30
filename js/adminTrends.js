@@ -180,7 +180,9 @@ function renderPreview(month, items, summary) {
       var li = document.createElement("li");
       var rk = document.createElement("span");
       rk.className = "rk";
-      rk.textContent = it.rank;
+      var tied = list.filter(function (o) { return o.rank === it.rank; }).length > 1;
+      rk.textContent = it.rank + (tied ? "=" : "");
+      if (tied) rk.title = "공동 " + it.rank + "위";
       var cover;
       if (it.cover) {
         cover = document.createElement("img");
@@ -200,7 +202,9 @@ function renderPreview(month, items, summary) {
       meta.className = "meta";
       var bits = [it.author || "저자 없음"];
       if (it.count !== null && it.count !== undefined) bits.push("대출 " + it.count);
-      if (seg !== "surge" && seg !== "yes24") bits.push(it.prev_rank ? "지난달 " + it.prev_rank + "위" : "NEW");
+      if (seg !== "surge" && seg !== "yes24") {
+        bits.push(it.prev_rank === 0 ? "지난달 순위 모름(?)" : it.prev_rank ? "지난달 " + it.prev_rank + "위" : "NEW");
+      }
       if (it.change_note) bits.push(it.change_note);
       meta.textContent = bits.join(" · ");
       var st = document.createElement("div");

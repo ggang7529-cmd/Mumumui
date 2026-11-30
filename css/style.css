@@ -5841,3 +5841,4 @@ a.tr-title:hover { text-decoration-color: currentColor; }
 .tr-archive { margin: 0; padding-left: 1.1em; line-height: 1.9; }
 .tr-archive a, .tr-others a { color: var(--ink); }
 .tr-others { margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 8px 12px; color: var(--muted); font-size: .9rem; }
+.tr-tie { display: block; margin-top: 2px; font-family: var(--font-body); font-size: .62rem; font-weight: 700; color: var(--muted); letter-spacing: -.02em; }

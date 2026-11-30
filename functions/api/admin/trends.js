@@ -31,7 +31,7 @@ function postShape(p) {
 
 function itemShape(it) {
   return {
-    segment: it.segment, rank: it.rank, title: it.title, author: it.author, isbn: it.isbn, count: it.count,
+    segment: it.segment, pos: it.pos, rank: it.rank, title: it.title, author: it.author, isbn: it.isbn, count: it.count,
     prev_rank: it.prev_rank, change_note: it.change_note, book_id: it.book_id || null,
     book_title: it.book_title || null, cover: it.book_cover || it.cover || null
   };
@@ -45,7 +45,7 @@ function itemsToJson(post, items) {
     if (it.author) o.author = it.author;
     if (it.isbn) o.isbn = it.isbn;
     if (it.count !== null) o.count = it.count;
-    if (it.prev_rank !== null) o.prev_rank = it.prev_rank;
+    if (it.prev_rank !== null) o.prev_rank = it.prev_rank === 0 ? "?" : it.prev_rank;
     if (it.change_note) o.change_note = it.change_note;
     (segs[it.segment] = segs[it.segment] || []).push(o);
   });
@@ -77,9 +77,9 @@ export async function onRequestGet(context) {
   if (!post) return json({ error: "그 달의 글이 없어요." }, { status: 404 });
   var items = (await env.DB.prepare(
     "SELECT i.*, b.title AS book_title, b.cover AS book_cover FROM trend_items i LEFT JOIN books b ON b.id = i.book_id " +
-    "WHERE i.post_id = ?1 ORDER BY i.segment, i.rank"
+    "WHERE i.post_id = ?1 ORDER BY i.segment, i.pos"
   ).bind(post.id).all()).results || [];
-  items.sort(function (a, b) { return SEGMENTS.indexOf(a.segment) - SEGMENTS.indexOf(b.segment) || a.rank - b.rank; });
+  items.sort(function (a, b) { return SEGMENTS.indexOf(a.segment) - SEGMENTS.indexOf(b.segment) || a.pos - b.pos; });
   return json({ post: postShape(post), items: items.map(itemShape), json: itemsToJson(post, items) });
 }
 
@@ -152,9 +152,9 @@ export async function onRequestPost(context) {
   ];
   items.forEach(function (it) {
     stmts.push(env.DB.prepare(
-      "INSERT INTO trend_items (post_id, segment, rank, title, author, isbn, count, prev_rank, change_note, book_id, cover) " +
-      "VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)"
-    ).bind(id, it.segment, it.rank, it.title, it.author, it.isbn, it.count, it.prev_rank, it.change_note, it.book_id, it.cover || null));
+      "INSERT INTO trend_items (post_id, segment, pos, rank, title, author, isbn, count, prev_rank, change_note, book_id, cover) " +
+      "VALUES (?1, ?2, ?12, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)"
+    ).bind(id, it.segment, it.rank, it.title, it.author, it.isbn, it.count, it.prev_rank, it.change_note, it.book_id, it.cover || null, it.pos));
   });
   await env.DB.batch(stmts);
   return json({ ok: true, id: id, month: month, summary: summary, items: items.map(itemShape) });
