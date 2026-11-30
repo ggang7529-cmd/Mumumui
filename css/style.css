@@ -5860,7 +5860,7 @@ a.tr-title:hover { text-decoration-color: currentColor; }
 .tr-post-title { font-size: 1.02rem; line-height: 1.45; word-break: keep-all; }
 .tr-post a:hover .tr-post-title { text-decoration: underline; text-underline-offset: 3px; }
 .tr-post-summary { color: var(--muted); font-size: .9rem; line-height: 1.55; word-break: keep-all; }
-@media (min-width: 761px) { .tr-fixed { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 761px) { .tr-fixed { grid-template-columns: repeat(3, 1fr); } }
 
 .book-trends { margin-top: 36px; }
 .book-trends .also-title { margin-bottom: 12px; }

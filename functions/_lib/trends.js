@@ -280,7 +280,9 @@ export var FIXED_PAGES = {
   "20s-women": { segment: "f20", who: "20대 여성" },
   "20s-men": { segment: "m20", who: "20대 남성" },
   "30s-women": { segment: "f30", who: "30대 여성" },
-  "30s-men": { segment: "m30", who: "30대 남성" }
+  "30s-men": { segment: "m30", who: "30대 남성" },
+  "40s-women": { segment: "f40", who: "40대 여성" },
+  "40s-men": { segment: "m40", who: "40대 남성" }
 };
 
 // 같은 책인지 가리는 열쇠: 책갈피 책 → ISBN13 → 정규화 제목+첫 저자.

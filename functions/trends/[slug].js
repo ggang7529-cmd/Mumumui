@@ -1,13 +1,13 @@
 import { escapeHtml } from "../_lib/html.js";
 import { canonicalOrigin } from "../_lib/origin.js";
 import { ogTrendPath } from "../_lib/ogCover.js";
-import { loadTrendPost, checkPreviewToken, validMonth, loadSegmentHistory, listPublishedPosts, trendItemKey, isPrevMonth, FIXED_PAGES } from "../_lib/trends.js";
+import { loadTrendPost, checkPreviewToken, validMonth, loadSegmentHistory, listPublishedPosts, trendItemKey, isPrevMonth, FIXED_PAGES, loadSegmentLastmod } from "../_lib/trends.js";
 import { SEGMENTS, SEGMENT_LABELS } from "../../js/trendSegments.js";
 import { trendsLayout, coverHtml, titleHtml, monthLabel, lineButton, loanRow, itemListLd, markTies } from "../_lib/trendsPage.js";
 
 // /trends/2026-11 — 월별 독서 트렌드(2026-11-30, 2단계). 서버가 다 그린다(검색엔진이 읽는 글).
 // 3단계의 고정 페이지(/trends/20s-women 등)도 이 라우트로 들어온다(아래 fixedPage).
-var LOAN_SEGMENTS = ["f20", "m20", "f30", "m30"];
+var LOAN_SEGMENTS = ["f20", "m20", "f30", "m30", "f40", "m40"];
 var LIST_LIMIT = 10;
 var YES24_LIMIT = 5;
 
@@ -46,7 +46,7 @@ function describe(month, bySeg) {
   if (surge) bits.push("대출 급상승 『" + surge.title + "』");
   // 실제로 든 구간만 말한다 — 30대만 있는 글에 "20·30대", 예스24가 없는 글에 "예스24와 함께"라고
   // 쓰면 검색 결과 문구가 내용과 어긋난다.
-  var ages = ["20", "30"].filter(function (a) {
+  var ages = ["20", "30", "40"].filter(function (a) {
     return (bySeg["f" + a] || []).length || (bySeg["m" + a] || []).length;
   });
   var head = monthLabel(month) + " " + (ages.length ? ages.join("·") + "대 " : "") + "남녀별 도서관 대출 순위. ";
@@ -263,7 +263,8 @@ async function fixedPage(context, slug) {
   var archive = posts.map(function (p) {
     return '<li><a href="/trends/' + p.month + '">' + escapeHtml(p.title) + "</a></li>";
   }).join("");
-  var others = Object.keys(FIXED_PAGES).filter(function (k) { return k !== slug; }).map(function (k) {
+  var hasSeg = await loadSegmentLastmod(context.env);
+  var others = Object.keys(FIXED_PAGES).filter(function (k) { return k !== slug && hasSeg[FIXED_PAGES[k].segment]; }).map(function (k) {
     return '<a href="/trends/' + k + '">' + FIXED_PAGES[k].who + "</a>";
   }).join("");
 
@@ -286,7 +287,7 @@ async function fixedPage(context, slug) {
     '<section class="tr-section" id="flow"><h2>여러 달 흐름</h2>' + flow.join("") + "</section>" +
     (firsts && history.length >= 2 ? '<section class="tr-section" id="firsts"><h2>최근 ' + history.length + "개월 " + conf.who + ' 1위</h2><ol class="tr-firsts">' + firsts + "</ol></section>" : "") +
     '<section class="tr-section" id="archive"><h2>지난 월별 순위</h2><ul class="tr-archive">' + archive + "</ul>" +
-    '<p class="tr-others">다른 연령·성별: ' + others + "</p></section>" +
+    (others ? '<p class="tr-others">다른 연령·성별: ' + others + "</p>" : "") + "</section>" +
     "</article>";
 
   var cardAbs = latest.post.card_image_url ? origin + ogTrendPath(month, latest.post.card_image_url) : origin + "/og-image.png?v=2";
