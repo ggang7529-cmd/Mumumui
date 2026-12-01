@@ -489,7 +489,7 @@
 
   #recommendBtn.quick-tile { background: var(--cobalt); color: #FFFFFF; }
   #collageBtn.quick-tile { background: var(--tomato); }
-  /* 네 번째 타일 "이달의 독서 트렌드"(2026-11-30) — 남은 책갈피 색 버터, 먹색 글자. 링크라 밑줄을 뗀다. */
+  /* 네 번째 타일 "독서 트렌드"(2026-11-30) — 남은 책갈피 색 버터, 먹색 글자. 링크라 밑줄을 뗀다. */
   #trendsLink.quick-tile { background: var(--butter); text-decoration: none; }
   .quick-tile:hover { transform: translateY(-2px); }
 
