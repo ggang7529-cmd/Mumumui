@@ -86,7 +86,8 @@ async function handle(context) {
       });
       var segMods = await loadSegmentLastmod(env);
       Object.keys(FIXED_PAGES).forEach(function (k) {
-        var ms = segMods[FIXED_PAGES[k].segment];
+        // 고정 페이지는 대출 순위와 같은 연령·성별 예스24 순위를 같이 보여준다(둘 중 최신).
+        var ms = Math.max(segMods[FIXED_PAGES[k].segment] || 0, segMods["yes24_" + FIXED_PAGES[k].segment] || 0);
         if (!ms) return;
         var mod = toIsoDate(ms);
         urls.push("<url><loc>" + escapeXml(origin + "/trends/" + k) + "</loc>" + (mod ? "<lastmod>" + mod + "</lastmod>" : "") + "</url>");
