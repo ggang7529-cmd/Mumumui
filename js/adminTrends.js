@@ -1,4 +1,4 @@
-import { SEGMENTS, SEGMENT_LABELS, autoTrendTitle } from "./trendSegments.js";
+import { SEGMENTS, SEGMENT_LABELS, autoTrendTitle, isRankList } from "./trendSegments.js";
 
 // /admin/trends — 독서 트렌드 글 쓰기(관리자, 2026-11-30). 비밀번호는 사이트 관리자 모드와 같은
 // localStorage 칸(chaekgalpi_admin_key, js/api.js)을 쓴다 — 홈에서 관리자 모드를 켰다면 바로 들어온다.
@@ -375,6 +375,7 @@ async function start() {
   $("atMain").hidden = false;
   try {
     await loadList();
+    loadHomeSeg();
   } catch (e) {
     if (e.status === 403) {
       try { localStorage.removeItem(KEY_STORAGE); } catch (x) {}
@@ -425,3 +426,33 @@ function syncAutoTitle(force) {
 $("fMonth").addEventListener("input", function () { syncAutoTitle(false); });
 $("fJson").addEventListener("input", function () { syncAutoTitle(false); });
 $("fTitleAuto").addEventListener("click", function () { syncAutoTitle(true); });
+
+// 홈 "이달의 독서 트렌드" 구간 고르기(2026-12-05). 공개 글에 데이터가 있는 구간만 고를 수 있다.
+async function loadHomeSeg() {
+  try {
+    var data = await call("GET", "/api/admin/trend-home");
+    var sel = $("atHomeSeg");
+    sel.innerHTML = "";
+    SEGMENTS.filter(isRankList).forEach(function (seg) {
+      var has = data.available.indexOf(seg) !== -1;
+      var o = document.createElement("option");
+      o.value = seg;
+      o.textContent = (/^yes24_/.test(seg) ? SEGMENT_LABELS[seg] + " 베스트셀러" : SEGMENT_LABELS[seg] + " 도서관 대출") + (has ? "" : " (공개 글 없음)");
+      o.disabled = !has && seg !== data.segment;
+      if (seg === data.segment) o.selected = true;
+      sel.appendChild(o);
+    });
+    $("atHomeMsg").textContent = "지금 홈: " + (SEGMENT_LABELS[data.segment] || data.segment);
+  } catch (e) {
+    $("atHomeMsg").textContent = e.message;
+  }
+}
+$("atHomeSave").addEventListener("click", async function () {
+  try {
+    var seg = $("atHomeSeg").value;
+    await call("POST", "/api/admin/trend-home", { segment: seg });
+    $("atHomeMsg").textContent = "지금 홈: " + SEGMENT_LABELS[seg] + " — 적용했어요(홈을 새로 열면 보여요).";
+  } catch (e) {
+    $("atHomeMsg").textContent = e.message;
+  }
+});

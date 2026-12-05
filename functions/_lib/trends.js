@@ -1,7 +1,7 @@
 import { displayTitle } from "../../js/displayTitle.js";
 import { bookKey, sameIsbn, titleKey, firstAuthorKey } from "../../js/bookIdentity.js";
 import { extractIsbn13 } from "./bookClass.js";
-import { SEGMENTS, SEGMENT_LABELS, autoTrendTitle, isAutoStyleTrendTitle, TREND_LIST_LIMIT } from "../../js/trendSegments.js";
+import { SEGMENTS, SEGMENT_LABELS, autoTrendTitle, isAutoStyleTrendTitle, TREND_LIST_LIMIT, isRankList } from "../../js/trendSegments.js";
 
 // 글 표. 한 달에 글이 여럿일 수 있어(30대 글·20대 글 따로, 2026-11-30 사용자 결정) 주소용 slug가
 // 열쇠이고 month는 겹쳐도 된다.
@@ -558,10 +558,33 @@ export async function loadFlowChains(env, post, segments, months) {
 // 화면에 쓰는 제목은 판매용 괄호 문구를 뗀 것(js/displayTitle.js). 책 매칭(attachMissingBooks)이 끝난 뒤에.
 function cleanTitle(it) { it.title = displayTitle(it.title); }
 
-// 홈 "이달의 독서 트렌드" 미리보기(2026-12-05): 30대 여성이 든 가장 최근 공개 글의 위에서 3권.
-// 책갈피 책이면 책 페이지로, 아니면 그 글의 30대 여성 칸으로. 없으면 null.
+// 홈 "이달의 독서 트렌드" 미리보기(2026-12-05): 관리자가 고른 구간(기본 30대 여성 대출)이 든 가장 최근
+// 공개 글의 위에서 3권. 책갈피 책이면 책 페이지로, 아니면 그 글의 그 구간 칸으로. 없으면 null.
+// 고른 구간은 site_settings 표의 home_trend_segment(관리자 /admin/trends 맨 위에서 바꿈).
+export var HOME_TREND_DEFAULT = "f30";
+
+async function ensureSettings(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS site_settings (key TEXT PRIMARY KEY, value TEXT, updated_at INTEGER)").run();
+}
+
+export async function getHomeTrendSegment(env) {
+  try {
+    var row = await env.DB.prepare("SELECT value FROM site_settings WHERE key = 'home_trend_segment'").first();
+    if (row && isRankList(row.value)) return row.value;
+  } catch (e) { /* 표가 아직 없으면 기본값 */ }
+  return HOME_TREND_DEFAULT;
+}
+
+export async function setHomeTrendSegment(env, seg) {
+  await ensureSettings(env);
+  await env.DB.prepare(
+    "INSERT INTO site_settings (key, value, updated_at) VALUES ('home_trend_segment', ?1, ?2) " +
+    "ON CONFLICT(key) DO UPDATE SET value = ?1, updated_at = ?2"
+  ).bind(seg, Date.now()).run();
+}
+
 export async function loadHomeTrendPreview(context) {
-  var seg = "f30";
+  var seg = await getHomeTrendSegment(context.env);
   var hist = await loadSegmentHistory(context, seg, 1);
   if (!hist.length) return null;
   var latest = hist[0];
@@ -576,5 +599,11 @@ export async function loadHomeTrendPreview(context) {
   });
   if (!items.length) return null;
   var m = latest.post.month.match(/^(\d{4})-(\d{2})$/);
-  return { label: m[1] + "년 " + Number(m[2]) + "월", who: SEGMENT_LABELS[seg], slug: latest.post.slug, items: items };
+  var yes = /^yes24_/.test(seg);
+  return {
+    label: m[1] + "년 " + Number(m[2]) + "월",
+    who: SEGMENT_LABELS[seg].replace(/^예스24 /, ""),
+    kind: yes ? "yes24" : "loan",
+    slug: latest.post.slug, items: items
+  };
 }

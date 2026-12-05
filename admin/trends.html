@@ -69,6 +69,13 @@
   </section>
 
   <section id="atMain" hidden>
+    <h2>홈에 보여줄 순위</h2>
+    <p class="at-lead">홈 "이달의 독서 트렌드"에 나오는 1~3위예요. 고른 구간이 든 가장 최근 공개 글을 보여주고, 새 달 글을 올리면 저절로 따라가요.</p>
+    <div class="at-row">
+      <select id="atHomeSeg" style="flex:1;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit"></select>
+      <button class="at-btn primary" id="atHomeSave" type="button">홈에 적용</button>
+    </div>
+    <p class="at-lead" id="atHomeMsg" style="margin-top:8px"></p>
     <h2>글 목록</h2>
     <ul class="at-list" id="atList"></ul>
     <p><button class="at-btn" id="atNew" type="button">+ 새 글</button></p>
