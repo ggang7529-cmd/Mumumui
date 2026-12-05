@@ -104,11 +104,19 @@ async function migratePostsSlug(env) {
 export function autoSlug(month, segments) {
   var has = {};
   segments.forEach(function (s) { has[s] = true; });
-  var parts = ["20", "30", "40"].filter(function (a) { return has["f" + a] || has["m" + a]; }).map(function (a) { return a + "s"; });
+  // 연령마다 남녀가 다 있으면 "30s", 한쪽만이면 "30s-women"/"30s-men"(2026-12-05 — 같은 달 30대 여성 글·
+  // 남성 글을 따로 올리면 둘 다 "30s"가 돼 두 번째가 막혔음).
+  function agePart(prefix) {
+    return ["20", "30", "40"].filter(function (a) { return has[prefix + "f" + a] || has[prefix + "m" + a]; }).map(function (a) {
+      var f = has[prefix + "f" + a], m = has[prefix + "m" + a];
+      return a + "s" + (f && m ? "" : f ? "-women" : "-men");
+    });
+  }
+  var parts = agePart("");
   if (has.surge) parts.push("surge");
-  // 예스24 연령·성별(2026-12-05): 30대만 → 2026-11-yes24-30s
-  var yAges = ["20", "30", "40"].filter(function (a) { return has["yes24_f" + a] || has["yes24_m" + a]; });
-  if (yAges.length) parts.push("yes24-" + yAges.map(function (a) { return a + "s"; }).join("-"));
+  // 예스24 연령·성별: 30대 여성만 → 2026-11-yes24-30s-women
+  var yAges = agePart("yes24_");
+  if (yAges.length) parts.push("yes24-" + yAges.join("-"));
   else if (has.yes24) parts.push("yes24");
   return month + (parts.length ? "-" + parts.join("-") : "-trend");
 }

@@ -136,6 +136,14 @@ export async function onRequestPost(context) {
     if (custom && custom.indexOf(month + "-") !== 0) return json({ error: "주소는 " + month + "-로 시작해야 해요." }, { status: 400 });
     slug = custom || autoSlug(month, parsed.items.map(function (it) { return it.segment; }));
     var taken = await env.DB.prepare("SELECT title FROM trend_posts WHERE slug = ?1").bind(slug).first();
+    // 자동 주소가 이미 있으면 -2, -3…을 붙여 비어 있는 주소를 쓴다(직접 적은 주소는 그대로 막음).
+    if (taken && !custom) {
+      for (var n = 2; n < 20 && taken; n++) {
+        var trySlug = autoSlug(month, parsed.items.map(function (it) { return it.segment; })) + "-" + n;
+        taken = await env.DB.prepare("SELECT title FROM trend_posts WHERE slug = ?1").bind(trySlug).first();
+        if (!taken) slug = trySlug;
+      }
+    }
     if (taken) {
       return json({ error: "이미 같은 주소(/trends/" + slug + ")의 글 \u201C" + taken.title + "\u201D이 있어요. 목록에서 불러와 고치거나, 다른 주소를 적어주세요." }, { status: 409 });
     }
