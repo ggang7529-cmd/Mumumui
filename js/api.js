@@ -1,3 +1,4 @@
+import { $id } from "./mount.js";
 import { AUTH_MODE, GOOGLE_CLIENT_ID, state, dom, showScoreToast } from "./main.js";
 import { renderBookResults, renderAuthBox, renderLibrary, renderDetail, renderNotifBadge, renderFeatured, renderBookOfMonth, renderDetailBom } from "./render.js";
 import { renderCollage } from "./collage.js";
@@ -341,7 +342,7 @@ export function renderGoogleButtons() {
   if (!googleConfigured()) return;
   if (!window.google || !window.google.accounts || !window.google.accounts.id) return;
   ["googleBtnHeader", "googleBtnComment"].forEach(function (slotId) {
-    var slot = document.getElementById(slotId);
+    var slot = $id(slotId);
     if (!slot) return;
     slot.innerHTML = "";
     google.accounts.id.renderButton(slot, { theme: "outline", size: "medium", shape: "pill", text: "signin_with", locale: "ko" });

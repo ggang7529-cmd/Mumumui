@@ -1,4 +1,5 @@
 import { canonicalOrigin } from "./_lib/origin.js";
+import { loadShell, finishPage } from "./_lib/shell.js";
 
 // /collage — "내 책장 한 컷"(예전 이름 "나의 독서 기록 만들기") 화면의 고유 주소.
 //
@@ -10,8 +11,8 @@ import { canonicalOrigin } from "./_lib/origin.js";
 // 그리는 개인 화면이라 크롤러에게는 빈 껍데기였지만, 이 화면은 누가 열어도 같은 도구다.
 export async function onRequestGet(context) {
   var reqUrl = new URL(context.request.url);
-  var indexRes = await context.env.ASSETS.fetch(new URL("/", reqUrl));
-  var html = await indexRes.text();
+  // 이 페이지에는 한 컷 화면 조각만 끼운다(홈 인트로·책장·시트는 없음 — js/views.js).
+  var html = await loadShell(context.env, reqUrl, ["collage"]);
 
   var title = "내 책장 한 컷 | 책갈피";
   var desc = "읽은 책 표지를 골라 한 장의 이미지로 모아보세요. 저장해서 SNS에 바로 올릴 수 있어요.";
@@ -52,16 +53,9 @@ export async function onRequestGet(context) {
       '<link rel="canonical" href="' + pageUrl + '">'
     )
     .replace(staticOgBlock, metaTags)
-    // js가 뜨기 전 한순간 홈 목록이 번쩍이지 않도록, 처음부터 이 화면만 열어둔다.
     .replace('<h1 class="brand-name">책갈피<span class="brand-dot" aria-hidden="true">.</span></h1>', '<p class="brand-name">책갈피<span class="brand-dot" aria-hidden="true">.</span></p>')
-    .replace('<section id="libraryView">', '<section id="libraryView" hidden>')
-    // 홈 첫 화면 문구는 이 페이지에선 처음부터 감춘다(검색엔진이 보는 첫 HTML에서 페이지마다
-    // 같은 글을 줄이려는 것 — functions/book/[id].js와 같은 이유).
-    .replace('<div class="header-intro" id="headerIntro">', '<div class="header-intro" id="headerIntro" hidden>')
-    .replace('<div class="library-toolbar" id="libraryToolbar">', '<div class="library-toolbar" id="libraryToolbar" hidden>')
-    .replace('<div class="header-intro" id="headerIntro">', '<div class="header-intro" id="headerIntro" hidden>')
     .replace('<section id="collageView" hidden>', '<section id="collageView">')
     .replace('<h2>내 책장 한 컷</h2>', '<h1 class="collage-title">내 책장 한 컷</h1>');
 
-  return new Response(html, { headers: { "Content-Type": "text/html; charset=UTF-8" } });
+  return new Response(finishPage(html), { headers: { "Content-Type": "text/html; charset=UTF-8" } });
 }

@@ -1,3 +1,4 @@
+import { $id, mount, unmount } from "./mount.js";
 import { state, dom, AUTH_MODE, openDetail, showView, rateBook, openMyShelf, startBookRegistration, closeSearchSheet, openProfile, openLevelGuide, openLevelRanking, closeLevelGuide, NICK_PROMPT_KEY, isBomBook, deleteBookOfMonth, shareSetCard, shareLineFor } from "./main.js";
 import { withNickname } from "./nickAuth.js";
 import { PICKABLE_MOOD_TAGS, findMoodTag } from "./moodTags.js";
@@ -199,7 +200,7 @@ export function selectBook(b) {
   dom.selectedBookField.hidden = false;
   dom.writeFields.hidden = false;
 
-  var $cover = document.getElementById("selectedBookCover");
+  var $cover = $id("selectedBookCover");
   $cover.innerHTML = "";
   $cover.style.setProperty("--cover", coverFor(b.title));
   if (b.cover) {
@@ -209,8 +210,8 @@ export function selectBook(b) {
     $cover.appendChild(img);
   }
   // 판본을 묶은 줄의 정리된 제목이 아니라 실제로 저장될 제목을 보여준다.
-  document.getElementById("selectedBookTitle").textContent = b.title;
-  document.getElementById("selectedBookAuthor").textContent = b.author ? " · " + b.author : "";
+  $id("selectedBookTitle").textContent = b.title;
+  $id("selectedBookAuthor").textContent = b.author ? " · " + b.author : "";
 
   var existing = !!b.existingId;
   dom.selectedBookNote.textContent = existing && b.reviewCount
@@ -221,10 +222,10 @@ export function selectBook(b) {
   // 길이 제한이 경로마다 다르다(책 등록 80자, 기존 책 한줄평 60자 — 서버가 그 길이로 자른다).
   // 화면에서 미리 맞춰야 서버가 말없이 뒷부분을 자르는 일이 없다.
   var limit = existing ? 60 : 80;
-  var $text = document.getElementById("fText");
+  var $text = $id("fText");
   $text.maxLength = limit;
   if ($text.value.length > limit) $text.value = $text.value.slice(0, limit);
-  document.getElementById("fTextHint").textContent = "최대 " + limit + "자, 한 줄로 남겨주세요";
+  $id("fTextHint").textContent = "최대 " + limit + "자, 한 줄로 남겨주세요";
 }
 
 // "다시 검색". 검색창과 결과는 그대로 둔다 — 돌아왔을 때 방금 본 목록에서 바로 고를 수 있게.
@@ -457,7 +458,7 @@ export function renderBookResults() {
 // 휴대폰은 폭이 모자라 등급명을 빼고 "아이콘 3 닉네임"(css .header-me-level).
 // 점수가 바뀌면 renderAuthBox가 같이 부른다(js/api.js refreshMyScore).
 function renderHeaderMe() {
-  var box = document.getElementById("headerMe");
+  var box = $id("headerMe");
   if (!box) return;
   box.innerHTML = "";
   var nickname = AUTH_MODE === "nickname" ? getSavedNickname() : "";
@@ -496,7 +497,7 @@ function renderHeaderMe() {
 
 export function renderAuthBox() {
   renderHeaderMe();
-  var $box = document.getElementById("authBox");
+  var $box = $id("authBox");
   $box.innerHTML = "";
   if (AUTH_MODE === "nickname") {
     // 내 책장(이 기기가 평가한 책 · 읽고 싶은 책)으로 가는 길. 닉네임이 없어도 별점은 남길 수
@@ -809,7 +810,7 @@ export function renderLevelGuide() {
     dom.levelTable.appendChild(li);
   });
   dom.levelTable.classList.toggle("is-collapsed", !state.levelTableOpen);
-  var more = document.getElementById("levelTableMore");
+  var more = $id("levelTableMore");
   more.textContent = state.levelTableOpen ? "접기" : "20등급 모두 보기";
   more.setAttribute("aria-expanded", state.levelTableOpen ? "true" : "false");
 }
@@ -1041,7 +1042,7 @@ export function renderMyShelf() {
   var tab = state.myShelfTab === "wants" ? "wants" : "rated";
   var nickname = AUTH_MODE === "nickname" ? getSavedNickname() : "";
 
-  var $sub = document.getElementById("myShelfSub");
+  var $sub = $id("myShelfSub");
   $sub.innerHTML = "";
   if (nickname) {
     $sub.appendChild(document.createTextNode(nickname + "님의 책장이에요 · "));
@@ -1060,21 +1061,21 @@ export function renderMyShelf() {
   // 닉네임 없이 별점·읽고 싶어요가 3개 이상 — 다른 기기에서도 보려면 닉네임이 필요하다는 안내.
   var promptDone = false;
   try { promptDone = !!localStorage.getItem(NICK_PROMPT_KEY); } catch (e) {}
-  document.getElementById("myNickPrompt").hidden =
+  $id("myNickPrompt").hidden =
     AUTH_MODE !== "nickname" || !!nickname || promptDone || !data || (counts.rated + counts.wants) < 3;
   [["rated", "myTabRated", "myRatedCount"], ["wants", "myTabWants", "myWantsCount"]].forEach(function (t) {
-    var $tab = document.getElementById(t[1]);
+    var $tab = $id(t[1]);
     var on = t[0] === tab;
     $tab.classList.toggle("is-on", on);
     $tab.setAttribute("aria-selected", on ? "true" : "false");
-    document.getElementById(t[2]).textContent = counts[t[0]] === null ? "" : String(counts[t[0]]);
+    $id(t[2]).textContent = counts[t[0]] === null ? "" : String(counts[t[0]]);
   });
 
-  var $grid = document.getElementById("myShelfGrid");
-  var $empty = document.getElementById("myShelfEmpty");
+  var $grid = $id("myShelfGrid");
+  var $empty = $id("myShelfEmpty");
   $grid.innerHTML = "";
-  var $emptyTitle = document.getElementById("myEmptyTitle");
-  var $emptyText = document.getElementById("myEmptyText");
+  var $emptyTitle = $id("myEmptyTitle");
+  var $emptyText = $id("myEmptyText");
   if (!data) {
     $empty.hidden = false;
     $empty.classList.add("is-loading");
@@ -1143,8 +1144,8 @@ export function renderProfile() {
 
   dom.profileName.textContent = data ? data.nickname : "";
   if (!data) {
-    document.getElementById("profileProgress").hidden = true;
-    document.getElementById("profileBadge").hidden = true;
+    $id("profileProgress").hidden = true;
+    $id("profileBadge").hidden = true;
     dom.profileSub.textContent = "불러오는 중...";
     dom.profileStats.innerHTML = "";
     dom.profileShelf.innerHTML = "";
@@ -1156,7 +1157,7 @@ export function renderProfile() {
 
   var lvl = getLevel(data.score);
   // 이름 앞 큰 등급 책갈피(리디자인 B안).
-  var $badge = document.getElementById("profileBadge");
+  var $badge = $id("profileBadge");
   $badge.textContent = String(lvl.level);
   $badge.hidden = false;
   dom.profileSub.textContent = (isMe ? "내 기록 · " : "") + lvl.name + " · " + data.score + "점" +
@@ -1164,7 +1165,7 @@ export function renderProfile() {
 
   // 내 기록이면 등급 안내 팝업과 같은 진행 카드(다음 등급까지·순위·전체 순위)를 맨 위에 둔다.
   // 점수는 이 응답의 것, 순위는 refreshMyScore가 받아둔 것(openProfile이 새로 받음).
-  var $progress = document.getElementById("profileProgress");
+  var $progress = $id("profileProgress");
   $progress.innerHTML = "";
   $progress.hidden = !isMe;
   if (isMe) {
@@ -1214,10 +1215,10 @@ export function renderProfile() {
   var tab = state.profileTab === "books" ? "books" : "reviews";
   [["reviews", "profileTabReviews", "profileReviewsSection"], ["books", "profileTabBooks", "profileBooksSection"]].forEach(function (t) {
     var on = t[0] === tab;
-    var $t = document.getElementById(t[1]);
+    var $t = $id(t[1]);
     $t.classList.toggle("is-on", on);
     $t.setAttribute("aria-selected", on ? "true" : "false");
-    document.getElementById(t[2]).hidden = !on;
+    $id(t[2]).hidden = !on;
   });
 
   // 등록한 책 — 홈 서가와 같은 카드를 쓴다.
@@ -1655,7 +1656,7 @@ export function setFeaturedPin(commentId, pinned) {
 // 것만 센다(functions/_lib/lines.js). 3명 이상 담았을 때만 "N명이 읽고 싶어해요"를 붙인다 —
 // 1~2명은 오히려 "아무도 관심 없는 책"처럼 읽힌다.
 function renderDetailStats(r) {
-  var $meta = document.getElementById("detailRatingMeta");
+  var $meta = $id("detailRatingMeta");
   $meta.innerHTML = "";
   var rating = bookRating(r);
   if (rating) {
@@ -1669,7 +1670,7 @@ function renderDetailStats(r) {
   }
   $meta.appendChild(document.createTextNode(" · 책갈피 " + (r.commentCount || 0)));
 
-  var $want = document.getElementById("detailWantCount");
+  var $want = $id("detailWantCount");
   $want.hidden = !(state.wantCount >= 3);
   $want.textContent = state.wantCount >= 3 ? state.wantCount + "명이 읽고 싶어해요" : "";
 }
@@ -1678,7 +1679,7 @@ function renderDetailStats(r) {
 // 미리 채워 두고(functions/book/[id].js) 여기서 이어받는다. 한줄평 목록을 아직 못 받았으면
 // 서버가 채운 것을 그대로 둔다.
 function renderDetailSummary() {
-  var $box = document.getElementById("detailSummary");
+  var $box = $id("detailSummary");
   if (!state.ratingDist) return;
   var moods = {};
   state.comments.forEach(function (c) { if (!c.parentId && c.mood) moods[c.mood] = (moods[c.mood] || 0) + 1; });
@@ -1734,11 +1735,11 @@ function renderDetailSummary() {
 // 누르면 js/main.js rateBook이 바로 저장하고 시트를 연다.
 export function renderRateCard() {
   var mine = state.my && state.my.rating ? state.my.rating : 0;
-  var $label = document.getElementById("rateLabel");
+  var $label = $id("rateLabel");
   $label.textContent = mine ? "내 평가" : "어떠셨나요? 별을 누르면 책갈피를 꽂을 수 있어요";
   $label.classList.toggle("is-mine", !!mine);
 
-  var $stars = document.getElementById("rateStars");
+  var $stars = $id("rateStars");
   var popUpTo = state.ratePop || 0;
   state.ratePop = 0;
   $stars.innerHTML = "";
@@ -1761,11 +1762,11 @@ export function renderRateCard() {
   }
 
   // 이미 평가한 책(별점만 남긴 것 포함)은 읽은 책이라 "읽고 싶어요"를 숨긴다.
-  var $want = document.getElementById("wantBtn");
+  var $want = $id("wantBtn");
   $want.hidden = !!mine;
   $want.classList.toggle("is-on", !!state.wanted);
   $want.setAttribute("aria-pressed", state.wanted ? "true" : "false");
-  document.getElementById("wantLabel").textContent = state.wanted ? "읽고 싶은 책에 담김" : "읽고 싶어요";
+  $id("wantLabel").textContent = state.wanted ? "읽고 싶은 책에 담김" : "읽고 싶어요";
 }
 
 export function renderDetail() {
@@ -1778,18 +1779,18 @@ export function renderDetail() {
     return;
   }
 
-  document.getElementById("detailTitle").textContent = r.title;
+  $id("detailTitle").textContent = r.title;
   // "저자 · 분류". 출판사는 아직 DB에 저장하지 않아서(카카오 결과에는 있음) 빠져 있다.
   var genre = genreOfBook(r);
-  document.getElementById("detailAuthor").textContent = r.author + (genre && genre !== "기타" ? " · " + genre : "");
+  $id("detailAuthor").textContent = r.author + (genre && genre !== "기타" ? " · " + genre : "");
   renderDetailStats(r);
   renderDetailBom();
   // "내 책갈피 저장"은 이 기기의 평가나 지금 닉네임으로 이 책에 본문 있는 한 줄을 꽂았을 때만.
   var myLine = shareLineFor(state.currentId);
-  document.getElementById("detailShareBtn").hidden = !myLine;
+  $id("detailShareBtn").hidden = !myLine;
   if (myLine) warmShareFonts(r.title + (myLine.name || "") + myLine.text);
 
-  var $detailCover = document.getElementById("detailCover");
+  var $detailCover = $id("detailCover");
   $detailCover.innerHTML = "";
   $detailCover.style.setProperty("--cover", coverFor(r.title));
   // 목록 카드와 같은 규칙: 표지가 없으면 제목을 조판한 책등으로 보여준다.
@@ -1813,7 +1814,7 @@ export function renderDetail() {
   // 8초 폴링으로 renderDetail이 다시 불릴 때는 이 플래그가 꺼져 있어 재생되지 않는다.
   if (state.detailCoverAnimatePending) {
     state.detailCoverAnimatePending = false;
-    var $detailHeaderInfo = document.getElementById("detailHeaderInfo");
+    var $detailHeaderInfo = $id("detailHeaderInfo");
     $detailCover.classList.remove("cover-in");
     $detailHeaderInfo.classList.remove("info-in");
     void $detailCover.offsetWidth;
@@ -1822,15 +1823,16 @@ export function renderDetail() {
   }
 
 
-  document.getElementById("deleteBtn").hidden = !isAdminMode();
-  document.getElementById("bomSetBtn").hidden = !isAdminMode();
-  document.getElementById("adminZone").hidden = !isAdminMode();
+  // 관리자 영역은 관리자 모드일 때만 문서에 붙는다(js/views.js adminZone) — 일반 방문자에겐 아예 없다.
+  if (isAdminMode()) mount("adminZone"); else unmount("adminZone");
+  $id("deleteBtn").hidden = !isAdminMode();
+  $id("bomSetBtn").hidden = !isAdminMode();
   renderAlsoBooks();
   renderBookTrends();
   renderRateCard();
   renderDetailSummary();
 
-  var $list = document.getElementById("commentList");
+  var $list = $id("commentList");
   // $list.innerHTML을 비우면 그 안에 포커스가 있던 답글 입력창은 (removal로 인해) blur된다.
   // 그 blur는 "사용자가 답글창을 떠났다"는 신호가 아니라 재렌더링의 부작용일 뿐이므로,
   // 지우기 전에 지금 포커스가 어느 댓글의 답글창에 있었는지 미리 스냅샷해 재렌더링 후 복원한다.
@@ -1857,7 +1859,7 @@ export function renderDetail() {
     repliesByParent[pid].sort(function (a, b) { return a.createdAt - b.createdAt; });
   });
 
-  document.getElementById("commentCount").textContent = String(topLevel.length);
+  $id("commentCount").textContent = String(topLevel.length);
 
   if (topLevel.length === 0) {
     var li = document.createElement("li");
@@ -2306,14 +2308,14 @@ export function renderRandomCard(b) {
 // 답글·좋아요. api.js의 refreshNotifications가 state.notifications를 채우고 이 함수를
 // 부르면, 배지 점과(열려 있다면) 드롭다운 목록을 함께 갱신한다.
 export function renderNotifBadge() {
-  var $badge = document.getElementById("notifBadge");
+  var $badge = $id("notifBadge");
   if ($badge) $badge.hidden = state.notifications.length === 0;
   renderNotifDropdown();
 }
 
 export function renderNotifDropdown() {
-  var $list = document.getElementById("notifList");
-  var $empty = document.getElementById("notifEmpty");
+  var $list = $id("notifList");
+  var $empty = $id("notifEmpty");
   if (!$list || !$empty) return;
 
   $list.innerHTML = "";
@@ -2344,8 +2346,8 @@ function markNotificationRead(key, metric) {
 }
 
 export function openNotifDropdown() {
-  var $dd = document.getElementById("notifDropdown");
-  var $btn = document.getElementById("notifBtn");
+  var $dd = $id("notifDropdown");
+  var $btn = $id("notifBtn");
   if (!$dd) return;
   renderNotifDropdown();
   $dd.hidden = false;
@@ -2353,15 +2355,15 @@ export function openNotifDropdown() {
 }
 
 export function closeNotifDropdown() {
-  var $dd = document.getElementById("notifDropdown");
-  var $btn = document.getElementById("notifBtn");
+  var $dd = $id("notifDropdown");
+  var $btn = $id("notifBtn");
   if (!$dd) return;
   $dd.hidden = true;
   if ($btn) $btn.setAttribute("aria-expanded", "false");
 }
 
 export function toggleNotifDropdown() {
-  var $dd = document.getElementById("notifDropdown");
+  var $dd = $id("notifDropdown");
   if (!$dd) return;
   if ($dd.hidden) openNotifDropdown(); else closeNotifDropdown();
 }
@@ -2435,17 +2437,17 @@ function talkersText(n) {
 // 홈 카드. 이야기한 사람이 3명 미만이면 숫자를 숨긴다(1·2명은 오히려 썰렁해 보인다).
 var bomViewSent = null;
 export function renderBookOfMonth() {
-  var card = document.getElementById("bomCard");
+  var card = $id("bomCard");
   var b = state.bom;
   var live = !!(b && Date.now() < b.endsAt);
   card.hidden = !live;
   // 이달의 책이 없을 때도 지난 것이 있으면 홈 아래 작은 링크로.
-  document.getElementById("bomPastFooter").hidden = live || !state.bomHasPast;
-  document.getElementById("bomPastSep").hidden = live || !state.bomHasPast;
+  $id("bomPastFooter").hidden = live || !state.bomHasPast;
+  $id("bomPastSep").hidden = live || !state.bomHasPast;
   if (!live) return;
 
-  document.getElementById("bomLabel").textContent = b.label;
-  var $bomCover = document.getElementById("bomCover");
+  $id("bomLabel").textContent = b.label;
+  var $bomCover = $id("bomCover");
   bomCoverInto($bomCover, b);
   // 표지 위 책갈피 탭 두 장(리디자인 B안).
   ["tomato", "butter"].forEach(function (c, i) {
@@ -2454,17 +2456,17 @@ export function renderBookOfMonth() {
     tab.setAttribute("aria-hidden", "true");
     $bomCover.appendChild(tab);
   });
-  document.getElementById("bomTitle").textContent = b.title;
+  $id("bomTitle").textContent = b.title;
   // "저자 · 책갈피 N장" — N은 이 책의 한 줄 수(책장 목록이 아직 없으면 저자만).
   var bomBook = findBook(b.bookId);
-  document.getElementById("bomAuthor").textContent = b.author +
+  $id("bomAuthor").textContent = b.author +
     (bomBook && bomBook.commentCount ? " · 책갈피 " + bomBook.commentCount + "장" : "");
-  document.getElementById("bomQuestion").textContent = b.question;
-  var $talkers = document.getElementById("bomTalkers");
+  $id("bomQuestion").textContent = b.question;
+  var $talkers = $id("bomTalkers");
   $talkers.hidden = b.talkers < 3;
   $talkers.textContent = talkersText(b.talkers);
 
-  var $lines = document.getElementById("bomLines");
+  var $lines = $id("bomLines");
   $lines.innerHTML = "";
   (b.lines || []).forEach(function (l) {
     var li = document.createElement("li");
@@ -2479,7 +2481,7 @@ export function renderBookOfMonth() {
     li.appendChild(who);
     $lines.appendChild(li);
   });
-  document.getElementById("bomPastLink").hidden = !state.bomHasPast;
+  $id("bomPastLink").hidden = !state.bomHasPast;
 
   if (bomViewSent !== b.id && state.view === "library") {
     bomViewSent = b.id;
@@ -2489,18 +2491,18 @@ export function renderBookOfMonth() {
 
 // 책 상세 맨 위 질문.
 export function renderDetailBom() {
-  var box = document.getElementById("detailBom");
+  var box = $id("detailBom");
   var on = isBomBook(state.currentId);
   box.hidden = !on;
   if (!on) return;
-  document.getElementById("detailBomLabel").textContent = state.bom.label + " · 이번 달 질문";
-  document.getElementById("detailBomQuestion").textContent = state.bom.question;
+  $id("detailBomLabel").textContent = state.bom.label + " · 이번 달 질문";
+  $id("detailBomQuestion").textContent = state.bom.question;
 }
 
 // 지난 이달의 책 목록. 관리자 모드면 지금·앞으로의 것도 같이 오고 "지우기"가 붙는다.
 export function renderBomPast() {
-  var $sub = document.getElementById("bomPastSub");
-  var $list = document.getElementById("bomPastList");
+  var $sub = $id("bomPastSub");
+  var $list = $id("bomPastList");
   $list.innerHTML = "";
   var items = state.bomPast;
   if (!items) { $sub.textContent = "불러오는 중..."; return; }
@@ -2613,8 +2615,8 @@ function fillRelatedGrid(box, grid, list, gaEvent) {
 
 // js/main.js openDetail이 받은 목록(state.also)을 표지 셋으로. 겹치는 사람이 없으면 숨긴다.
 export function renderAlsoBooks() {
-  var box = document.getElementById("alsoBooks");
-  var grid = document.getElementById("alsoGrid");
+  var box = $id("alsoBooks");
+  var grid = $id("alsoGrid");
   var data = state.also;
   if (data && data.bookId === state.currentId) fillRelatedGrid(box, grid, data.books, "click_also_book");
   else if (grid.dataset.book !== state.currentId) fillRelatedGrid(box, grid, [], "click_also_book");
@@ -2623,8 +2625,8 @@ export function renderAlsoBooks() {
 
 // 같은 갈래의 책 — 홈이 받아 둔 책 목록(state.books)에서 고른다(js/relatedBooks.js).
 export function renderGenreBooks() {
-  var box = document.getElementById("genreBooks");
-  var grid = document.getElementById("genreGrid");
+  var box = $id("genreBooks");
+  var grid = $id("genreGrid");
   var current = findBook(state.currentId);
   if (!state.booksLoaded || !current) {
     if (grid.dataset.book !== state.currentId) fillRelatedGrid(box, grid, [], "click_genre_book");
@@ -2632,15 +2634,15 @@ export function renderGenreBooks() {
   }
   var also = state.also && state.also.bookId === state.currentId ? state.also.books : [];
   var picked = pickGenreBooks(state.books, current, also.map(function (b) { return b.id; }));
-  document.getElementById("genreBooksTitle").textContent = "같은 갈래의 책 · " + picked.genre;
+  $id("genreBooksTitle").textContent = "같은 갈래의 책 · " + picked.genre;
   fillRelatedGrid(box, grid, picked.books, "click_genre_book");
 }
 
 // 이 책이 나온 독서 트렌드 글(js/main.js openDetail이 받은 state.bookTrends). 아직 받는 중이면
 // 서버가 첫 HTML에 채워 둔 같은 책의 목록(data-book)은 지우지 않는다 — 함께 꽂은 책과 같은 규칙.
 export function renderBookTrends() {
-  var box = document.getElementById("bookTrends");
-  var list = document.getElementById("bookTrendsList");
+  var box = $id("bookTrends");
+  var list = $id("bookTrendsList");
   var data = state.bookTrends;
   if (!data || data.bookId !== state.currentId) {
     if (list.dataset.book !== state.currentId) { box.hidden = true; list.innerHTML = ""; }

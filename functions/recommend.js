@@ -1,3 +1,5 @@
+import { loadShell, finishPage } from "./_lib/shell.js";
+
 // /recommend — "나를 위한 추천" 화면의 고유 주소.
 //
 // 화면 자체는 js/render.js renderRecommend가 그린다. 여기서 하는 일은 index.html을 그대로
@@ -9,8 +11,7 @@
 // 허용 유지) 이 경로 하나만 헤더로 색인에서 뺀다.
 export async function onRequestGet(context) {
   var reqUrl = new URL(context.request.url);
-  var indexRes = await context.env.ASSETS.fetch(new URL("/", reqUrl));
-  var html = await indexRes.text();
+  var html = finishPage(await loadShell(context.env, reqUrl, ["recommend"]));
 
   return new Response(html, {
     headers: {

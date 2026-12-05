@@ -1,3 +1,5 @@
+import { $id, mount, unmount } from "./mount.js";
+import { VIEW_FRAGMENTS } from "./views.js";
 import {
   refreshBookOfMonth, getNickToken, googleConfigured, api, refreshBooks, refreshFeatured, refreshComments, refreshNotifications, refreshMyScore,
   getSavedNickname, saveNickname, linkMyRecords, normalizeBook, initGoogleSignIn, searchBooks, renderGoogleButtons,
@@ -23,13 +25,13 @@ function randomBookmarkColor() {
 
 function selectFormColor(c) {
   state.formColor = c;
-  renderColorPicker(document.getElementById("fColors"), c, selectFormColor);
+  renderColorPicker($id("fColors"), c, selectFormColor);
 }
 
 function selectLineColor(c) {
   state.lineColor = c;
-  renderColorPicker(document.getElementById("lineColors"), c, selectLineColor);
-  document.getElementById("lineBookmark").className = "line-bookmark bm-" + c;
+  renderColorPicker($id("lineColors"), c, selectLineColor);
+  $id("lineBookmark").className = "line-bookmark bm-" + c;
 }
 
 // "nickname" = 가입 없이 닉네임만 입력해서 작성 (현재 사용 중).
@@ -158,108 +160,108 @@ export var state = {
 
 // 여러 파일에서 공유하는 DOM 참조.
 export var dom = {
-  shelf: document.getElementById("shelfGrid"),
-  countLabel: document.getElementById("countLabel"),
-  searchSheet: document.getElementById("searchSheet"),
-  searchSheetClose: document.getElementById("searchSheetClose"),
-  siteSearchInput: document.getElementById("siteSearchInput"),
-  siteSearchResults: document.getElementById("siteSearchResults"),
-  themeBtn: document.getElementById("themeBtn"),
-  genreChips: document.getElementById("genreChips"),
-  featuredSection: document.getElementById("featuredSection"),
-  featuredTrack: document.getElementById("featuredTrack"),
-  libraryView: document.getElementById("libraryView"),
-  libraryToolbar: document.getElementById("libraryToolbar"),
-  writeSheet: document.getElementById("writeSheet"),
-  writeSheetClose: document.getElementById("writeSheetClose"),
-  writeFields: document.getElementById("writeFields"),
-  writeSubmit: document.getElementById("writeSubmit"),
-  writeMore: document.getElementById("writeMore"),
-  nicknameLine: document.getElementById("nicknameLine"),
-  nicknameLineName: document.getElementById("nicknameLineName"),
-  nicknameInputWrap: document.getElementById("nicknameInputWrap"),
-  selectedBookNote: document.getElementById("selectedBookNote"),
-  detailView: document.getElementById("detailView"),
-  randomView: document.getElementById("randomView"),
-  feedbackView: document.getElementById("feedbackView"),
-  fStars: document.getElementById("fStars"),
-  reviewForm: document.getElementById("reviewForm"),
-  bookSearchInput: document.getElementById("bookSearchInput"),
-  bookResults: document.getElementById("bookResults"),
-  bookSearchField: document.getElementById("bookSearchField"),
-  selectedBookField: document.getElementById("selectedBookField"),
-  randomCard: document.getElementById("randomCard"),
-  randomCardCover: document.getElementById("randomCardCover"),
-  randomInfo: document.getElementById("randomInfo"),
-  randomDrawBtn: document.getElementById("randomDrawBtn"),
-  randomGoBtn: document.getElementById("randomGoBtn"),
-  randomStreakMsg: document.getElementById("randomStreakMsg"),
-  milestoneOverlay: document.getElementById("milestoneOverlay"),
-  milestoneMessage: document.getElementById("milestoneMessage"),
-  headerIntro: document.getElementById("headerIntro"),
-  stickyHeader: document.getElementById("stickyHeader"),
-  fMoods: document.getElementById("fMoods"),
-  recommendView: document.getElementById("recommendView"),
-  recommendAnalyze: document.getElementById("recommendAnalyze"),
-  recommendScanTrack: document.getElementById("recommendScanTrack"),
-  recommendSteps: document.getElementById("recommendSteps"),
-  recommendTitle: document.getElementById("recommendTitle"),
-  recommendSub: document.getElementById("recommendSub"),
-  recommendShelf: document.getElementById("recommendShelf"),
-  recommendEmpty: document.getElementById("recommendEmpty"),
-  recommendEmptyText: document.getElementById("recommendEmptyText"),
-  recommendClaim: document.getElementById("recommendClaim"),
-  recommendClaimLabel: document.getElementById("recommendClaimLabel"),
-  recommendNickname: document.getElementById("recommendNickname"),
-  recommendClaimMsg: document.getElementById("recommendClaimMsg"),
-  profileView: document.getElementById("profileView"),
-  profileName: document.getElementById("profileName"),
-  profileSub: document.getElementById("profileSub"),
-  profileStats: document.getElementById("profileStats"),
-  profileShelf: document.getElementById("profileShelf"),
-  profileReviews: document.getElementById("profileReviews"),
-  profileBookCount: document.getElementById("profileBookCount"),
-  profileReviewCount: document.getElementById("profileReviewCount"),
-  collageView: document.getElementById("collageView"),
-  collageShelf: document.getElementById("collageShelf"),
-  collageResults: document.getElementById("collageResults"),
-  collageSearch: document.getElementById("collageSearch"),
-  collageSearchBtn: document.getElementById("collageSearchBtn"),
-  collagePicked: document.getElementById("collagePicked"),
-  collagePickedCount: document.getElementById("collagePickedCount"),
-  collagePickedStrip: document.getElementById("collagePickedStrip"),
-  collageTop: document.getElementById("collageTop"),
-  collageBottom: document.getElementById("collageBottom"),
-  collageRatio: document.getElementById("collageRatio"),
-  collageStyle: document.getElementById("collageStyle"),
-  collageBg: document.getElementById("collageBg"),
-  collageOut: document.getElementById("collageOut"),
-  collageSaveBtn: document.getElementById("collageSaveBtn"),
-  collageNote: document.getElementById("collageNote"),
-  levelGuide: document.getElementById("levelGuide"),
-  levelGuideClose: document.getElementById("levelGuideClose"),
-  levelGuideBack: document.getElementById("levelGuideBack"),
-  levelGuideTitle: document.getElementById("levelGuideTitle"),
-  levelGuideBody: document.getElementById("levelGuideBody"),
-  levelRankingBody: document.getElementById("levelRankingBody"),
-  levelProgress: document.getElementById("levelProgress"),
-  levelRuleList: document.getElementById("levelRuleList"),
-  levelTable: document.getElementById("levelTable"),
-  scoreToast: document.getElementById("scoreToast"),
-  lineSheet: document.getElementById("lineSheet"),
-  lineForm: document.getElementById("lineForm"),
-  lineMoods: document.getElementById("lineMoods"),
-  lineText: document.getElementById("lineText"),
-  lineNickLine: document.getElementById("lineNickLine"),
-  lineNickName: document.getElementById("lineNickName"),
-  lineNickInputWrap: document.getElementById("lineNickInputWrap"),
-  lineNickInput: document.getElementById("lineNickInput"),
-  actionToast: document.getElementById("actionToast"),
-  actionToastText: document.getElementById("actionToastText"),
-  actionToastBtn: document.getElementById("actionToastBtn"),
-  myShelfView: document.getElementById("myShelfView"),
-  adminNickView: document.getElementById("adminNickView"),
-  bomPastView: document.getElementById("bomPastView")
+  shelf: $id("shelfGrid"),
+  countLabel: $id("countLabel"),
+  searchSheet: $id("searchSheet"),
+  searchSheetClose: $id("searchSheetClose"),
+  siteSearchInput: $id("siteSearchInput"),
+  siteSearchResults: $id("siteSearchResults"),
+  themeBtn: $id("themeBtn"),
+  genreChips: $id("genreChips"),
+  featuredSection: $id("featuredSection"),
+  featuredTrack: $id("featuredTrack"),
+  libraryView: $id("libraryView"),
+  libraryToolbar: $id("libraryToolbar"),
+  writeSheet: $id("writeSheet"),
+  writeSheetClose: $id("writeSheetClose"),
+  writeFields: $id("writeFields"),
+  writeSubmit: $id("writeSubmit"),
+  writeMore: $id("writeMore"),
+  nicknameLine: $id("nicknameLine"),
+  nicknameLineName: $id("nicknameLineName"),
+  nicknameInputWrap: $id("nicknameInputWrap"),
+  selectedBookNote: $id("selectedBookNote"),
+  detailView: $id("detailView"),
+  randomView: $id("randomView"),
+  feedbackView: $id("feedbackView"),
+  fStars: $id("fStars"),
+  reviewForm: $id("reviewForm"),
+  bookSearchInput: $id("bookSearchInput"),
+  bookResults: $id("bookResults"),
+  bookSearchField: $id("bookSearchField"),
+  selectedBookField: $id("selectedBookField"),
+  randomCard: $id("randomCard"),
+  randomCardCover: $id("randomCardCover"),
+  randomInfo: $id("randomInfo"),
+  randomDrawBtn: $id("randomDrawBtn"),
+  randomGoBtn: $id("randomGoBtn"),
+  randomStreakMsg: $id("randomStreakMsg"),
+  milestoneOverlay: $id("milestoneOverlay"),
+  milestoneMessage: $id("milestoneMessage"),
+  headerIntro: $id("headerIntro"),
+  stickyHeader: $id("stickyHeader"),
+  fMoods: $id("fMoods"),
+  recommendView: $id("recommendView"),
+  recommendAnalyze: $id("recommendAnalyze"),
+  recommendScanTrack: $id("recommendScanTrack"),
+  recommendSteps: $id("recommendSteps"),
+  recommendTitle: $id("recommendTitle"),
+  recommendSub: $id("recommendSub"),
+  recommendShelf: $id("recommendShelf"),
+  recommendEmpty: $id("recommendEmpty"),
+  recommendEmptyText: $id("recommendEmptyText"),
+  recommendClaim: $id("recommendClaim"),
+  recommendClaimLabel: $id("recommendClaimLabel"),
+  recommendNickname: $id("recommendNickname"),
+  recommendClaimMsg: $id("recommendClaimMsg"),
+  profileView: $id("profileView"),
+  profileName: $id("profileName"),
+  profileSub: $id("profileSub"),
+  profileStats: $id("profileStats"),
+  profileShelf: $id("profileShelf"),
+  profileReviews: $id("profileReviews"),
+  profileBookCount: $id("profileBookCount"),
+  profileReviewCount: $id("profileReviewCount"),
+  collageView: $id("collageView"),
+  collageShelf: $id("collageShelf"),
+  collageResults: $id("collageResults"),
+  collageSearch: $id("collageSearch"),
+  collageSearchBtn: $id("collageSearchBtn"),
+  collagePicked: $id("collagePicked"),
+  collagePickedCount: $id("collagePickedCount"),
+  collagePickedStrip: $id("collagePickedStrip"),
+  collageTop: $id("collageTop"),
+  collageBottom: $id("collageBottom"),
+  collageRatio: $id("collageRatio"),
+  collageStyle: $id("collageStyle"),
+  collageBg: $id("collageBg"),
+  collageOut: $id("collageOut"),
+  collageSaveBtn: $id("collageSaveBtn"),
+  collageNote: $id("collageNote"),
+  levelGuide: $id("levelGuide"),
+  levelGuideClose: $id("levelGuideClose"),
+  levelGuideBack: $id("levelGuideBack"),
+  levelGuideTitle: $id("levelGuideTitle"),
+  levelGuideBody: $id("levelGuideBody"),
+  levelRankingBody: $id("levelRankingBody"),
+  levelProgress: $id("levelProgress"),
+  levelRuleList: $id("levelRuleList"),
+  levelTable: $id("levelTable"),
+  scoreToast: $id("scoreToast"),
+  lineSheet: $id("lineSheet"),
+  lineForm: $id("lineForm"),
+  lineMoods: $id("lineMoods"),
+  lineText: $id("lineText"),
+  lineNickLine: $id("lineNickLine"),
+  lineNickName: $id("lineNickName"),
+  lineNickInputWrap: $id("lineNickInputWrap"),
+  lineNickInput: $id("lineNickInput"),
+  actionToast: $id("actionToast"),
+  actionToastText: $id("actionToastText"),
+  actionToastBtn: $id("actionToastBtn"),
+  myShelfView: $id("myShelfView"),
+  adminNickView: $id("adminNickView"),
+  bomPastView: $id("bomPastView")
 };
 
 // 연속 뽑기 이스터에그 설정: 이 시간(ms) 안에 이 횟수 이상 "책 뽑기"를 누르면 문구가 뜬다.
@@ -278,8 +280,8 @@ var MILESTONE_STEP = 50;
 function renderAdminToggle() {
   if (state.view === "detail") renderDetail();
   var on = isAdminMode();
-  document.getElementById("adminNickLink").hidden = !on;
-  document.getElementById("adminNickSep").hidden = !on;
+  // 관리자 링크는 관리자 모드일 때만 문서에 붙는다 — 일반 방문자의 DOM에는 아예 없다.
+  if (on) mount("adminLinks"); else unmount("adminLinks");
   if (!on && state.view === "adminNick") showView("library");
 }
 
@@ -334,6 +336,8 @@ function startDetailPolling() {
 
 export function showView(name) {
   state.view = name;
+  // 이 화면의 마크업을 아직 문서에 안 붙였으면 지금 붙인다(js/mount.js — 첫 HTML에는 그 페이지 것만 있다).
+  (VIEW_FRAGMENTS[name] || []).forEach(mount);
   // 책 상세를 떠나면 그 책의 한 줄 시트도 닫는다(뒤로가기 등).
   if (name !== "detail") closeLineSheet();
   dom.libraryView.hidden = name !== "library";
@@ -384,7 +388,8 @@ export function showView(name) {
 var writeSheetOpener = null;
 
 function openForm(prefillQuery) {
-  document.getElementById("writeDiscard").hidden = true;
+  mount("writeSheet");
+  $id("writeDiscard").hidden = true;
   writeDiscardThen = null;
   dom.reviewForm.reset();
   clearSelectedBook();
@@ -399,8 +404,8 @@ function openForm(prefillQuery) {
   renderMoodPicker(dom.fMoods, null, selectFormMood);
   selectFormColor(randomBookmarkColor());
   // 폼을 열 때마다 예시 문구를 하나 새로 뽑는다(같은 문구만 계속 보면 예시로 안 읽힌다).
-  document.getElementById("fText").placeholder = pickReviewPlaceholder();
-  if (AUTH_MODE === "nickname") document.getElementById("fNickname").value = getSavedNickname();
+  $id("fText").placeholder = pickReviewPlaceholder();
+  if (AUTH_MODE === "nickname") $id("fNickname").value = getSavedNickname();
   renderNicknameRow(false);
 
   writeSheetOpener = document.activeElement;
@@ -421,7 +426,7 @@ function openForm(prefillQuery) {
 // 쓰던 내용이 있으면 바깥을 잘못 눌러 날아가지 않게 한 번 묻는다.
 function writeSheetDirty() {
   if (!state.selectedBook) return false;
-  return !!(document.getElementById("fText").value.trim() || state.formRating || state.formMood);
+  return !!($id("fText").value.trim() || state.formRating || state.formMood);
 }
 
 // then: 정말 닫았을 때 이어서 할 일(의견 보내기로 넘어가기 등). 쓰던 게 있으면 시트 안의 칸으로
@@ -430,13 +435,13 @@ function writeSheetDirty() {
 var writeDiscardThen = null;
 export function closeWriteSheet(force, then) {
   if (dom.writeSheet.hidden) return;
-  var ask = document.getElementById("writeDiscard");
+  var ask = $id("writeDiscard");
   if (!force && writeSheetDirty()) {
     // 이미 묻는 중에 또 닫기(×·바깥·Esc)를 누르면 묻는 칸만 내린다 — 실수로 다 날리지 않게.
     if (!ask.hidden) { ask.hidden = true; return; }
     writeDiscardThen = then || null;
     ask.hidden = false;
-    document.getElementById("writeDiscardKeep").focus();
+    $id("writeDiscardKeep").focus();
     return;
   }
   ask.hidden = true;
@@ -447,11 +452,11 @@ export function closeWriteSheet(force, then) {
   if (then) then();
 }
 
-document.getElementById("writeDiscardKeep").addEventListener("click", function () {
-  document.getElementById("writeDiscard").hidden = true;
+$id("writeDiscardKeep").addEventListener("click", function () {
+  $id("writeDiscard").hidden = true;
   writeDiscardThen = null;
 });
-document.getElementById("writeDiscardClose").addEventListener("click", function () {
+$id("writeDiscardClose").addEventListener("click", function () {
   var then = writeDiscardThen;
   writeDiscardThen = null;
   closeWriteSheet(true, then);
@@ -485,18 +490,18 @@ export function openMyShelf(tab) {
     })
     .catch(function (e) {
       if (state.view !== "myShelf") return;
-      document.getElementById("myShelfSub").textContent = "불러오지 못했어요: " + e.message;
+      $id("myShelfSub").textContent = "불러오지 못했어요: " + e.message;
     });
 }
 
 // 내 책장의 "닉네임 정하기" 안내(닉네임 없이 3개 이상일 때 한 번). 누르거나 닫으면 다시 안 뜬다.
-document.getElementById("myNickPromptBtn").addEventListener("click", function () {
+$id("myNickPromptBtn").addEventListener("click", function () {
   markNickPromptDone();
   openPinSheet({ mode: "choose" })
     .then(function () { refreshMyScore(); openMyShelf(); })
     .catch(function () { renderMyShelf(); });
 });
-document.getElementById("myNickPromptClose").addEventListener("click", function () {
+$id("myNickPromptClose").addEventListener("click", function () {
   markNickPromptDone();
   renderMyShelf();
 });
@@ -565,24 +570,24 @@ export function shareSetCard() {
   gtag("event", "share_card", { type: "set", from: "profile", via: via });
 }
 
-document.getElementById("detailShareBtn").addEventListener("click", function () {
+$id("detailShareBtn").addEventListener("click", function () {
   shareLineCard(state.currentId, "detail");
 });
 
 // 빈 내 책장의 두 버튼.
-document.getElementById("myEmptyBrowse").addEventListener("click", function () { showView("library"); });
-document.getElementById("myEmptySearch").addEventListener("click", function () { openSearchSheet(); });
+$id("myEmptyBrowse").addEventListener("click", function () { showView("library"); });
+$id("myEmptySearch").addEventListener("click", function () { openSearchSheet(); });
 
 // 공개 기록 탭(꽂은 책갈피 / 등록한 책).
 ["profileTabReviews", "profileTabBooks"].forEach(function (id) {
-  document.getElementById(id).addEventListener("click", function (e) {
+  $id(id).addEventListener("click", function (e) {
     state.profileTab = e.currentTarget.dataset.ptab;
     renderProfile();
   });
 });
 
 ["myTabRated", "myTabWants"].forEach(function (id) {
-  document.getElementById(id).addEventListener("click", function (e) {
+  $id(id).addEventListener("click", function (e) {
     state.myShelfTab = e.currentTarget.dataset.tab;
     renderMyShelf();
   });
@@ -708,7 +713,7 @@ export function openDetail(id) {
   state.ratingDist = null;
   // 서버가 첫 HTML에 채워 둔 요약은 처음 연 책 것이다. 다른 책으로 옮기면 지운다(새 값이 오면 다시 그림).
   if (!firstDetailOpen) {
-    var $summary = document.getElementById("detailSummary");
+    var $summary = $id("detailSummary");
     $summary.innerHTML = "";
     $summary.hidden = true;
   }
@@ -739,15 +744,15 @@ export function openDetail(id) {
 
 // "+ 내 책갈피도 꽂기": 아직 별점이 없으면 별점 카드로 데려가고(별을 누르면 시트가 뜬다), 있으면
 // 한 줄 시트를 바로 연다.
-document.getElementById("levelTableMore").addEventListener("click", function () {
+$id("levelTableMore").addEventListener("click", function () {
   state.levelTableOpen = !state.levelTableOpen;
   renderLevelGuide();
 });
 
-document.getElementById("addBookmarkBtn").addEventListener("click", function () {
+$id("addBookmarkBtn").addEventListener("click", function () {
   gtag("event", "click_add_bookmark", { book_id: state.currentId, rated: !!(state.my && state.my.rating) });
   if (state.my && state.my.rating) { openLineSheet(); return; }
-  var card = document.getElementById("rateCard");
+  var card = $id("rateCard");
   card.scrollIntoView({ block: "center", behavior: "smooth" });
   var first = card.querySelector("#rateStars button");
   if (first) first.focus({ preventScroll: true });
@@ -804,6 +809,7 @@ var milestoneHideTimer = null;
 export function showCelebrationModal(message) {
   clearTimeout(milestoneHideTimer);
   dom.milestoneMessage.textContent = message;
+  mount("milestone");
   dom.milestoneOverlay.hidden = false;
   void dom.milestoneOverlay.offsetWidth;
   dom.milestoneOverlay.classList.add("show");
@@ -836,6 +842,7 @@ export function openLevelGuide(from) {
   levelGuideOpener = document.activeElement;
   showLevelGuidePage("guide");
   renderLevelGuide();
+  mount("levelGuide");
   dom.levelGuide.hidden = false;
   void dom.levelGuide.offsetWidth;
   dom.levelGuide.classList.add("show");
@@ -919,7 +926,7 @@ document.addEventListener("keydown", function (e) {
   closeLevelGuide();
 });
 
-document.getElementById("levelGuideLink").addEventListener("click", function () { openLevelGuide("footer"); });
+$id("levelGuideLink").addEventListener("click", function () { openLevelGuide("footer"); });
 
 // ── 점수·승급 토스트 ────────────────────────────────────────────────────────
 //
@@ -1120,10 +1127,11 @@ function openLineSheet() {
   var lineBook = findBook(state.currentId);
   var stars = "";
   for (var si = 1; si <= 5; si++) stars += si <= (my.rating || 0) ? "★" : "☆";
-  document.getElementById("lineSheetSub").textContent = (lineBook ? lineBook.title + " · " : "") + stars + " · 태그만 골라도 OK";
+  $id("lineSheetSub").textContent = (lineBook ? lineBook.title + " · " : "") + stars + " · 태그만 골라도 OK";
   // 이달의 책이면 그 질문을 한 줄 칸의 안내 문구로.
   dom.lineText.placeholder = isBomBook(state.currentId) ? state.bom.question : "한 줄로 남겨보세요";
   renderLineNickname(false);
+  mount("lineSheet");
   if (typeof dom.lineSheet.showModal === "function") dom.lineSheet.showModal();
   else dom.lineSheet.setAttribute("open", "");
   gtag("event", "open_line_sheet", { book_id: state.currentId });
@@ -1146,12 +1154,12 @@ function skipLine(method) {
   gtag("event", "skip_line", { book_id: state.currentId, method: method });
 }
 
-document.getElementById("lineSkip").addEventListener("click", function () {
+$id("lineSkip").addEventListener("click", function () {
   skipLine("button");
   closeLineSheet();
 });
 dom.lineSheet.addEventListener("close", function () { skipLine("dismiss"); });
-document.getElementById("lineNickChange").addEventListener("click", function () {
+$id("lineNickChange").addEventListener("click", function () {
   renderLineNickname(true);
   dom.lineNickInput.focus();
 });
@@ -1180,7 +1188,7 @@ dom.lineForm.addEventListener("submit", function (e) {
     return;
   }
 
-  var submitBtn = document.getElementById("lineSubmit");
+  var submitBtn = $id("lineSubmit");
   submitBtn.disabled = true;
   withNickname(nickname, function (name) {
     saveNickname(name);
@@ -1221,7 +1229,7 @@ dom.lineForm.addEventListener("submit", function (e) {
 // ── 책 상세: 읽고 싶어요 ────────────────────────────────────────────────────
 //
 // 누르면 담기고 다시 누르면 빠진다. 더 묻는 것 없이 알림만.
-document.getElementById("wantBtn").addEventListener("click", function () {
+$id("wantBtn").addEventListener("click", function () {
   var bookId = state.currentId;
   if (!bookId) return;
   var want = !state.wanted;
@@ -1316,18 +1324,18 @@ function drawRandomBook() {
 
 function finishRandomDraw(b) {
   state.randomPickedId = b.id;
-  document.getElementById("randomInfoTitle").textContent = b.title;
-  document.getElementById("randomInfoAuthor").textContent = b.author;
+  $id("randomInfoTitle").textContent = b.title;
+  $id("randomInfoAuthor").textContent = b.author;
 
   var rating = bookRating(b);
-  renderStars(document.getElementById("randomInfoStars"), rating ? Math.round(rating.avg) : 0, false);
-  document.getElementById("randomInfoRatingMeta").textContent = rating
+  renderStars($id("randomInfoStars"), rating ? Math.round(rating.avg) : 0, false);
+  $id("randomInfoRatingMeta").textContent = rating
     ? rating.avg.toFixed(1) + " (" + rating.count + ")"
     : "아직 평점 없음";
-  document.getElementById("randomInfoOwner").textContent =
+  $id("randomInfoOwner").textContent =
     "등록: " + (b.ownerName || "알 수 없음") + " · " + formatDate(b.createdAt);
 
-  var $review = document.getElementById("randomInfoReview");
+  var $review = $id("randomInfoReview");
   if (b.text) {
     $review.textContent = "“" + b.text + "”";
     $review.hidden = false;
@@ -1339,7 +1347,7 @@ function finishRandomDraw(b) {
   dom.randomGoBtn.hidden = false;
 }
 
-document.getElementById("bookSearchBtn").addEventListener("click", function () {
+$id("bookSearchBtn").addEventListener("click", function () {
   searchBooks(dom.bookSearchInput.value.trim());
 });
 // 책장에 이미 있는 책은 치는 대로 바로 보여준다(이미 받아둔 목록에서 찾으니 공짜다).
@@ -1351,13 +1359,13 @@ dom.bookSearchInput.addEventListener("keydown", function (e) {
     searchBooks(dom.bookSearchInput.value.trim());
   }
 });
-document.getElementById("clearSelectedBook").addEventListener("click", clearSelectedBook);
+$id("clearSelectedBook").addEventListener("click", clearSelectedBook);
 
-document.querySelectorAll(".sort-tab").forEach(function (btn) {
+$id("sortTabs").querySelectorAll(".sort-tab").forEach(function (btn) {
   btn.addEventListener("click", function () {
     state.sortMode = btn.dataset.sort;
     gtag("event", "change_sort", { sort_mode: state.sortMode });
-    document.querySelectorAll(".sort-tab").forEach(function (b) { b.classList.toggle("active", b === btn); });
+    $id("sortTabs").querySelectorAll(".sort-tab").forEach(function (b) { b.classList.toggle("active", b === btn); });
     renderLibrary();
   });
 });
@@ -1372,14 +1380,14 @@ dom.genreChips.addEventListener("click", function (e) {
   renderLibrary();
 });
 
-document.getElementById("newReviewBtn").addEventListener("click", function () {
+$id("newReviewBtn").addEventListener("click", function () {
   gtag("event", "click_add_book");
   startBookRegistration();
 });
-document.getElementById("cancelForm").addEventListener("click", function () { closeWriteSheet(); });
-document.getElementById("nicknameChange").addEventListener("click", function () {
+$id("cancelForm").addEventListener("click", function () { closeWriteSheet(); });
+$id("nicknameChange").addEventListener("click", function () {
   renderNicknameRow(true);
-  var input = document.getElementById("fNickname");
+  var input = $id("fNickname");
   input.focus();
   input.select();
 });
@@ -1390,9 +1398,9 @@ dom.writeSheet.addEventListener("click", function (e) {
 });
 document.addEventListener("keydown", function (e) {
   // PIN 시트가 위에 떠 있으면 Esc는 그것만 닫는다.
-  if (e.key === "Escape" && !dom.writeSheet.hidden && !document.getElementById("pinSheet").open) closeWriteSheet();
+  if (e.key === "Escape" && !dom.writeSheet.hidden && !$id("pinSheet").open) closeWriteSheet();
 });
-document.getElementById("feedbackBtn").addEventListener("click", function () { openFeedback(); });
+$id("feedbackBtn").addEventListener("click", function () { openFeedback(); });
 
 // 의견 보내기. PIN 시트의 "비밀번호를 잊었다면"에서도 연다 — 그때 떠 있던 시트들은 닫는다
 // (쓰던 한 줄이 있으면 closeWriteSheet가 한 번 묻는다).
@@ -1401,13 +1409,13 @@ export function openFeedback() {
   closeWriteSheet(false, openFeedback);
   if (!dom.writeSheet.hidden && dom.writeSheet.classList.contains("show")) return;
   gtag("event", "click_feedback");
-  document.getElementById("feedbackForm").reset();
+  $id("feedbackForm").reset();
   showView("feedback");
 }
-document.getElementById("cancelFeedback").addEventListener("click", function () { showView("library"); });
+$id("cancelFeedback").addEventListener("click", function () { showView("library"); });
 // 로고 = 홈. 링크라 새 탭 열기(가운데 클릭 등)는 그대로 두고, 그냥 누르면 페이지를 다시
 // 받지 않고 화면만 바꾼다.
-document.getElementById("brandLink").addEventListener("click", function (e) {
+$id("brandLink").addEventListener("click", function (e) {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
   e.preventDefault();
   showView("library");
@@ -1496,6 +1504,7 @@ function openSearchSheet() {
   searchSheetOpener = document.activeElement;
   dom.siteSearchInput.value = "";
   renderSiteSearch();
+  mount("searchSheet");
   dom.searchSheet.hidden = false;
   void dom.searchSheet.offsetWidth;
   dom.searchSheet.classList.add("show");
@@ -1509,7 +1518,7 @@ export function closeSearchSheet() {
   if (searchSheetOpener && searchSheetOpener.focus) searchSheetOpener.focus();
   searchSheetOpener = null;
 }
-document.getElementById("searchBtn").addEventListener("click", openSearchSheet);
+$id("searchBtn").addEventListener("click", openSearchSheet);
 dom.searchSheetClose.addEventListener("click", closeSearchSheet);
 dom.searchSheet.addEventListener("click", function (e) {
   if (e.target === dom.searchSheet) closeSearchSheet();
@@ -1518,13 +1527,13 @@ dom.siteSearchInput.addEventListener("input", renderSiteSearch);
 document.addEventListener("keydown", function (e) {
   if (e.key === "Escape" && !dom.searchSheet.hidden) closeSearchSheet();
 });
-document.getElementById("recommendBtn").addEventListener("click", function () { openRecommend(); });
+$id("recommendBtn").addEventListener("click", function () { openRecommend(); });
 // 추천할 근거가 없을 때 뜨는 두 버튼. 기본은 책장으로 보내는 것이다 — 이미 등록된 책에
 // 별점만 남겨도 추천은 돌아가므로, 등록을 먼저 요구할 이유가 없다.
-document.getElementById("recommendCta").addEventListener("click", function () { showView("library"); });
+$id("recommendCta").addEventListener("click", function () { showView("library"); });
 // 찾는 책이 없을 때의 다음 단계. 헤더의 "한 줄 남기기"와 같은 진입점을 써서
 // 로그인 모드일 때의 확인 절차가 한쪽에만 빠지는 일이 없게 한다.
-document.getElementById("recommendAddCta").addEventListener("click", function () { startBookRegistration(); });
+$id("recommendAddCta").addEventListener("click", function () { startBookRegistration(); });
 
 // 닉네임으로 내 기록을 다시 집어오는 입구. 닉네임은 글을 남길 때만 이 브라우저에
 // 저장되므로, 기기를 바꾸거나 저장소가 지워지면 기록은 서버에 그대로 있는데 이름만
@@ -1567,12 +1576,12 @@ dom.recommendClaim.addEventListener("submit", function (e) {
     });
 });
 
-document.getElementById("notifBtn").addEventListener("click", function (e) {
+$id("notifBtn").addEventListener("click", function (e) {
   e.stopPropagation();
   toggleNotifDropdown();
 });
 document.addEventListener("click", function (e) {
-  var $dd = document.getElementById("notifDropdown");
+  var $dd = $id("notifDropdown");
   if ($dd && !$dd.hidden && !$dd.contains(e.target) && e.target.id !== "notifBtn") closeNotifDropdown();
 });
 
@@ -1594,16 +1603,16 @@ document.addEventListener("keydown", function (e) {
     if (result.ok) renderAdminToggle();
   });
 });
-document.getElementById("feedbackForm").addEventListener("submit", function (e) {
+$id("feedbackForm").addEventListener("submit", function (e) {
   e.preventDefault();
   if (WEB3FORMS_ACCESS_KEY.indexOf("YOUR_WEB3FORMS_ACCESS_KEY") === 0) {
     alert("아직 의견 보내기 기능이 설정되지 않았어요.");
     return;
   }
 
-  var text = document.getElementById("feedbackText").value.trim();
+  var text = $id("feedbackText").value.trim();
   if (!text) return;
-  var replyEmail = document.getElementById("feedbackEmail").value.trim();
+  var replyEmail = $id("feedbackEmail").value.trim();
   var submitBtn = e.target.querySelector("button[type=submit]");
   submitBtn.disabled = true;
 
@@ -1630,7 +1639,7 @@ document.getElementById("feedbackForm").addEventListener("submit", function (e) 
 // 헤더의 "랜덤 책 추천" 자리를 표지 모음 이미지가 가져갔다(2026-10-01). 랜덤 화면
 // 자체(openRandomView/drawRandomBook/#randomView)는 지우지 않고 그대로 뒀다 — 지금은
 // 들어갈 입구가 없을 뿐이라, 버튼 한 줄만 되돌리면 다시 쓸 수 있다.
-document.getElementById("collageBtn").addEventListener("click", function () {
+$id("collageBtn").addEventListener("click", function () {
   openCollage();
 });
 dom.randomDrawBtn.addEventListener("click", function () {
@@ -1648,16 +1657,16 @@ dom.reviewForm.addEventListener("submit", function (e) {
 
   var nickname = "";
   if (AUTH_MODE === "nickname") {
-    nickname = document.getElementById("fNickname").value.trim().slice(0, 10);
+    nickname = $id("fNickname").value.trim().slice(0, 10);
     if (!nickname) {
       renderNicknameRow(true);
-      document.getElementById("fNickname").focus();
+      $id("fNickname").focus();
       alert("닉네임을 입력해주세요.");
       return;
     }
   }
 
-  var text = document.getElementById("fText").value.trim();
+  var text = $id("fText").value.trim();
   // 감정 태그를 골랐다면 한 줄 리뷰는 비워둘 수 있다(별점은 예전과 똑같이 필수).
   if (!text && !state.formMood) {
     alert("한 줄을 쓰거나 위에서 태그를 골라주세요.");
@@ -1746,7 +1755,7 @@ function addReviewToExisting(bookId, review) {
   });
 }
 
-document.getElementById("deleteBtn").addEventListener("click", function () {
+$id("deleteBtn").addEventListener("click", function () {
   var r = findBook(state.currentId);
   if (!r) return;
   if (!confirm("이 리뷰를 삭제할까요? 댓글도 함께 사라져요.")) return;
@@ -1789,7 +1798,7 @@ var PIN_NOTICE_KEY = "chaekgalpi_pin_notice_done";
 var pinNoticeStatus = null; // 저장된 닉네임의 /api/nickname/status 응답(한 번만 받음)
 
 export function renderPinNotice() {
-  var box = document.getElementById("pinNotice");
+  var box = $id("pinNotice");
   var done = false;
   try { done = !!localStorage.getItem(PIN_NOTICE_KEY); } catch (e) {}
   if (AUTH_MODE !== "nickname" || done || getNickToken()) { box.hidden = true; return; }
@@ -1797,15 +1806,15 @@ export function renderPinNotice() {
 
   var claim = pinNoticeStatus && pinNoticeStatus.status === "reserved" && pinNoticeStatus.claimable;
   if (claim) {
-    document.getElementById("pinNoticeText").textContent =
+    $id("pinNoticeText").textContent =
       "‘" + pinNoticeStatus.name + "’ 닉네임을 지키려면 비밀번호를 정해주세요";
-    document.getElementById("pinNoticeBtn").textContent = "정하기";
+    $id("pinNoticeBtn").textContent = "정하기";
     box.hidden = false;
     return;
   }
   // 리디자인 B안: 한 줄 띠에 맞게 짧게.
-  document.getElementById("pinNoticeText").textContent = "닉네임에 4자리 비밀번호를 걸어두세요";
-  document.getElementById("pinNoticeBtn").textContent = "걸기";
+  $id("pinNoticeText").textContent = "닉네임에 4자리 비밀번호를 걸어두세요";
+  $id("pinNoticeBtn").textContent = "걸기";
   box.hidden = Date.now() >= PIN_NOTICE_UNTIL;
 }
 
@@ -1817,7 +1826,7 @@ function loadPinNoticeStatus() {
     .catch(function () { renderPinNotice(); });
 }
 
-document.getElementById("pinNoticeBtn").addEventListener("click", function () {
+$id("pinNoticeBtn").addEventListener("click", function () {
   gtag("event", "click_pin_notice");
   var saved = getSavedNickname();
   var job = saved ? ensureNickname(saved) : openPinSheet({ mode: "choose" });
@@ -1828,7 +1837,7 @@ document.getElementById("pinNoticeBtn").addEventListener("click", function () {
     if (e && !e.cancelled) alert(e.message);
   });
 });
-document.getElementById("pinNoticeClose").addEventListener("click", function () {
+$id("pinNoticeClose").addEventListener("click", function () {
   try { localStorage.setItem(PIN_NOTICE_KEY, "1"); } catch (e) {}
   renderPinNotice();
 });
@@ -1843,8 +1852,8 @@ function adminNickApi(method, body) {
 
 function openAdminNicknames() {
   showView("adminNick");
-  var sub = document.getElementById("adminNickSub");
-  var list = document.getElementById("adminNickList");
+  var sub = $id("adminNickSub");
+  var list = $id("adminNickList");
   sub.textContent = "불러오는 중...";
   adminNickApi("GET").then(function (data) {
     if (state.view !== "adminNick") return;
@@ -1879,7 +1888,7 @@ function adminNickAction(action, name) {
     .catch(function (e) { alert(e.message); });
 }
 
-document.getElementById("adminNickLink").addEventListener("click", function () { openAdminNicknames(); });
+$id("adminNickLink").addEventListener("click", function () { openAdminNicknames(); });
 
 // ── 이달의 책 ──────────────────────────────────────────────────────────────────
 //
@@ -1897,15 +1906,15 @@ export function goBomBook(target) {
   openDetail(b.bookId);
   if (target !== "cta") return;
   requestAnimationFrame(function () {
-    document.getElementById("rateCard").scrollIntoView({ block: "center", behavior: "smooth" });
+    $id("rateCard").scrollIntoView({ block: "center", behavior: "smooth" });
   });
 }
 
-document.getElementById("bomCta").addEventListener("click", function () { goBomBook("cta"); });
-document.getElementById("bomCover").addEventListener("click", function () { goBomBook("cover"); });
-document.getElementById("bomLines").addEventListener("click", function () { goBomBook("line"); });
-document.getElementById("bomPastLink").addEventListener("click", function () { openBomPast(); });
-document.getElementById("bomPastFooter").addEventListener("click", function () { openBomPast(); });
+$id("bomCta").addEventListener("click", function () { goBomBook("cta"); });
+$id("bomCover").addEventListener("click", function () { goBomBook("cover"); });
+$id("bomLines").addEventListener("click", function () { goBomBook("line"); });
+$id("bomPastLink").addEventListener("click", function () { openBomPast(); });
+$id("bomPastFooter").addEventListener("click", function () { openBomPast(); });
 
 // 지난 이달의 책(/book-of-month). 관리자 모드면 지금·앞으로의 것까지 모두 받아 지울 수 있게.
 export function openBomPast() {
@@ -1921,7 +1930,7 @@ export function openBomPast() {
     state.bomPast = items;
     if (state.view === "bomPast") renderBomPast();
   }).catch(function (e) {
-    document.getElementById("bomPastSub").textContent = "불러오지 못했어요: " + e.message;
+    $id("bomPastSub").textContent = "불러오지 못했어요: " + e.message;
   });
 }
 
@@ -1938,7 +1947,7 @@ function kstYmd(ms) {
 }
 
 // 관리자: 책 상세의 "이달의 책으로 지정". 질문 → 시작일 → 끝일(기본은 오늘 ~ 이번 달 말일).
-document.getElementById("bomSetBtn").addEventListener("click", function () {
+$id("bomSetBtn").addEventListener("click", function () {
   var bookId = state.currentId;
   var r = findBook(bookId);
   if (!r) return;
@@ -2051,7 +2060,7 @@ else showView("library");
   } else if (initialBookId) {
     // 상세 내용이 받아져 높이가 정해진 뒤에 맞춘다.
     setTimeout(function () {
-      document.getElementById("rateCard").scrollIntoView({ block: "center", behavior: "smooth" });
+      $id("rateCard").scrollIntoView({ block: "center", behavior: "smooth" });
     }, 700);
   }
 })();
@@ -2094,7 +2103,7 @@ if ("serviceWorker" in navigator) {
 }
 
 function showUpdateBanner(waitingWorker) {
-  if (document.getElementById("swUpdateBanner")) return;
+  if ($id("swUpdateBanner")) return;
 
   var banner = document.createElement("div");
   banner.id = "swUpdateBanner";

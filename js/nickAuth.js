@@ -1,3 +1,4 @@
+import { $id, mount } from "./mount.js";
 import { AUTH_MODE, openFeedback, renderPinNotice } from "./main.js";
 import { api, getNickToken, setNickToken, clearNickToken, saveNickname } from "./api.js";
 import { renderAuthBox } from "./render.js";
@@ -13,19 +14,19 @@ import { nicknameKey, isPinFormat, isWeakPin } from "./pinRules.js";
 // 그때 알림을 띄우지 않는다.
 
 var dom = {
-  sheet: document.getElementById("pinSheet"),
-  form: document.getElementById("pinForm"),
-  title: document.getElementById("pinSheetTitle"),
-  sub: document.getElementById("pinSheetSub"),
-  nickWrap: document.getElementById("pinNickWrap"),
-  nickInput: document.getElementById("pinNickInput"),
-  forLine: document.getElementById("pinFor"),
-  forName: document.getElementById("pinForName"),
-  input: document.getElementById("pinInput"),
-  boxes: document.getElementById("pinBoxes"),
-  msg: document.getElementById("pinMsg"),
-  submit: document.getElementById("pinSubmit"),
-  help: document.getElementById("pinHelp")
+  sheet: $id("pinSheet"),
+  form: $id("pinForm"),
+  title: $id("pinSheetTitle"),
+  sub: $id("pinSheetSub"),
+  nickWrap: $id("pinNickWrap"),
+  nickInput: $id("pinNickInput"),
+  forLine: $id("pinFor"),
+  forName: $id("pinForName"),
+  input: $id("pinInput"),
+  boxes: $id("pinBoxes"),
+  msg: $id("pinMsg"),
+  submit: $id("pinSubmit"),
+  help: $id("pinHelp")
 };
 
 // 열려 있는 시트 하나의 상태. mode: choose(닉네임부터) | setup(PIN 정하기) | claim(예전 닉네임에
@@ -94,6 +95,7 @@ export function openPinSheet(opts) {
     dom.input.value = ""; paintBoxes();
     dom.msg.textContent = "";
     render();
+    mount("pinSheet");
     if (typeof dom.sheet.showModal === "function") dom.sheet.showModal();
     else dom.sheet.setAttribute("open", "");
     focusField();
@@ -241,7 +243,7 @@ function paintBoxes() {
 dom.input.addEventListener("focus", paintBoxes);
 dom.input.addEventListener("blur", paintBoxes);
 
-document.getElementById("pinCancel").addEventListener("click", function () { finish(cancelledError()); });
+$id("pinCancel").addEventListener("click", function () { finish(cancelledError()); });
 // Esc·바깥 누르기 등으로 닫혀도 취소로 끝낸다.
 dom.sheet.addEventListener("close", function () { if (sheet) finish(cancelledError()); });
 dom.sheet.addEventListener("click", function (e) {

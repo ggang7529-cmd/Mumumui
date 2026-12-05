@@ -1,6 +1,7 @@
 import { escapeHtml } from "../_lib/html.js";
 import { hasLineSql } from "../_lib/lines.js";
 import { canonicalOrigin } from "../_lib/origin.js";
+import { loadShell, finishPage } from "../_lib/shell.js";
 
 // /u/:닉네임 — 프로필 화면의 고유 주소.
 //
@@ -29,9 +30,9 @@ export async function onRequestGet(context) {
   var reqUrl = new URL(context.request.url);
   var name = nicknameParam(context.params.name);
 
-  var indexRes = await env.ASSETS.fetch(new URL("/", reqUrl));
-  var html = await indexRes.text();
-  if (!name) return new Response(html, { status: 404, headers: { "Content-Type": "text/html; charset=UTF-8" } });
+  // 이 페이지에는 프로필 화면 조각만 끼운다(홈 인트로·책장·시트는 없음 — js/views.js).
+  var html = await loadShell(env, reqUrl, ["profile"]);
+  if (!name) return new Response(finishPage(html), { status: 404, headers: { "Content-Type": "text/html; charset=UTF-8" } });
 
   // 요약 숫자만 가볍게 세서 미리보기 문구에 넣는다. 실패해도 페이지는 그대로 나가야 하므로
   // 통째로 감싼다 — 링크 미리보기 문구는 있으면 좋은 것이지 없으면 안 되는 게 아니다.
@@ -88,15 +89,9 @@ export async function onRequestGet(context) {
       '<link rel="canonical" href="' + pageUrl + '">'
     )
     .replace(staticOgBlock, metaTags)
-    // js가 뜨기 전 한순간 홈 목록이 번쩍이지 않도록, 처음부터 프로필 화면만 열어둔다.
     .replace('<h1 class="brand-name">책갈피<span class="brand-dot" aria-hidden="true">.</span></h1>', '<p class="brand-name">책갈피<span class="brand-dot" aria-hidden="true">.</span></p>')
-    .replace('<section id="libraryView">', '<section id="libraryView" hidden>')
-    // 홈 첫 화면 문구는 이 페이지에선 처음부터 감춘다(검색엔진이 보는 첫 HTML에서 페이지마다
-    // 같은 글을 줄이려는 것 — functions/book/[id].js와 같은 이유).
-    .replace('<div class="header-intro" id="headerIntro">', '<div class="header-intro" id="headerIntro" hidden>')
-    .replace('<div class="library-toolbar" id="libraryToolbar">', '<div class="library-toolbar" id="libraryToolbar" hidden>')
     .replace('<section id="profileView" hidden>', '<section id="profileView">')
     .replace('<h2 class="profile-name" id="profileName"></h2>', '<h1 class="profile-name" id="profileName">' + safeName + "</h1>");
 
-  return new Response(html, { headers: { "Content-Type": "text/html; charset=UTF-8" } });
+  return new Response(finishPage(html), { headers: { "Content-Type": "text/html; charset=UTF-8" } });
 }

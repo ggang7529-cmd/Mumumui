@@ -1,4 +1,5 @@
 import { fetchScoreMap } from "../_lib/scores.js";
+import { loadShell, finishPage } from "../_lib/shell.js";
 import { hasLineSql } from "../_lib/lines.js";
 import { getLevel, formatNicknameShort } from "../_lib/levels.js";
 import { findMoodTag } from "../../js/moodTags.js";
@@ -46,15 +47,16 @@ export async function onRequestGet(context) {
   var id = context.params.id;
   var reqUrl = new URL(context.request.url);
 
-  var indexRes = await env.ASSETS.fetch(new URL("/", reqUrl));
-  var html = await indexRes.text();
+  // 책 페이지에는 책 상세 조각만 끼운다(홈 인트로·오늘의 한 줄·모두의 책장·시트·관리자 영역은
+  // 없음 — js/views.js). 없는 책이면 빈 틀이고 js가 안내를 그린다.
+  var html = await loadShell(env, reqUrl, ["detail"]);
 
   var book = await env.DB.prepare(
     "SELECT id, title, author, cover, isbn, contents, text, mood, rating_sum, rating_count, comment_count, owner_name, created_at, class_no, category FROM books WHERE id = ?1"
   )
     .bind(id)
     .first();
-  if (!book) return new Response(html, { status: 404, headers: { "Content-Type": "text/html; charset=UTF-8" } });
+  if (!book) return new Response(finishPage(await loadShell(env, reqUrl, [])), { status: 404, headers: { "Content-Type": "text/html; charset=UTF-8" } });
 
   // 평균 별점은 메타 설명·JSON-LD·화면 세 곳이 함께 쓰므로 여기서 한 번만 구한다.
   var avgRating = book.rating_count > 0 ? Math.round((book.rating_sum / book.rating_count) * 10) / 10 : null;
@@ -311,12 +313,6 @@ export async function onRequestGet(context) {
         ? '<div class="detail-summary" id="detailSummary">' + summaryHtml + "</div>"
         : '<div class="detail-summary" id="detailSummary" hidden></div>'
     )
-    // 홈 첫 화면(헤드라인·버튼·오늘의 한 줄)은 책 페이지에선 처음부터 감춘다. 예전엔 js가 뜬 뒤에야
-    // 숨겨서, 검색엔진이 보는 첫 HTML에는 모든 책 페이지 맨 위에 같은 문구가 들어 있었다 —
-    // 책마다 다른 글보다 똑같은 글이 많아 "크롤링됨 - 색인 미생성"으로 밀렸다(2026-10-13).
-    .replace('<div class="header-intro" id="headerIntro">', '<div class="header-intro" id="headerIntro" hidden>')
-    .replace('<section id="libraryView">', '<section id="libraryView" hidden>')
-    .replace('<div class="library-toolbar" id="libraryToolbar">', '<div class="library-toolbar" id="libraryToolbar" hidden>')
     .replace('<section id="detailView" hidden>', '<section id="detailView">')
     .replace(
       '<section class="also-books" id="alsoBooks" hidden aria-labelledby="alsoTitle">',
@@ -356,7 +352,7 @@ export async function onRequestGet(context) {
 
   var headers = { "Content-Type": "text/html; charset=UTF-8" };
   if (noindex) headers["X-Robots-Tag"] = "noindex, follow";
-  return new Response(html, { headers: headers });
+  return new Response(finishPage(html), { headers: headers });
 }
 
 // "이 책이 나온 독서 트렌드" 한 줄. js/render.js renderBookTrends와 같은 모양이다.

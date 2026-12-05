@@ -1,3 +1,5 @@
+import { loadShell, finishPage } from "./_lib/shell.js";
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, function (c) {
     return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -38,8 +40,8 @@ export async function onRequestGet(context) {
   var env = context.env;
   var reqUrl = new URL(context.request.url);
 
-  var indexRes = await env.ASSETS.fetch(new URL("/", reqUrl));
-  var html = await indexRes.text();
+  // 홈 조각(인트로 + 모두의 책장)만 끼운다 — 시트·다른 화면·관리자 영역은 브라우저가 필요할 때 붙인다.
+  var html = await loadShell(env, reqUrl, ["intro", "library"]);
 
   // 홈은 사이트에서 가장 많이 요청되는 경로라, D1 조회가 실패하거나 느려져도 절대
   // 페이지 자체가 깨지면 안 된다 — 실패 시 그냥 정적 index.html을 그대로 내려주면
@@ -58,5 +60,5 @@ export async function onRequestGet(context) {
     // 아래에서 원본 html(정적 셸)을 그대로 반환한다.
   }
 
-  return new Response(html, { headers: { "Content-Type": "text/html; charset=UTF-8" } });
+  return new Response(finishPage(html), { headers: { "Content-Type": "text/html; charset=UTF-8" } });
 }
