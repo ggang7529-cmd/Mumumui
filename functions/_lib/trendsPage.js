@@ -159,7 +159,7 @@ export function flowParagraph(list, flows, keyOf) {
 export function itemListLd(seg, list, month, origin) {
   return {
     "@type": "ItemList",
-    name: monthLabel(month) + " " + SEGMENT_LABELS[seg] + (seg === "yes24" ? "" : " 도서관 대출 순위"),
+    name: monthLabel(month) + " " + SEGMENT_LABELS[seg] + (seg === "yes24" ? "" : /^yes24_/.test(seg) ? " 베스트셀러" : " 도서관 대출 순위"),
     itemListOrder: "https://schema.org/ItemListOrderAscending",
     numberOfItems: list.length,
     itemListElement: list.map(function (it, i) {

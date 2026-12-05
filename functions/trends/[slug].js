@@ -2,7 +2,7 @@ import { escapeHtml } from "../_lib/html.js";
 import { canonicalOrigin } from "../_lib/origin.js";
 import { ogTrendPath } from "../_lib/ogCover.js";
 import { loadTrendPost, checkPreviewToken, validMonth, loadSegmentHistory, listPublishedPosts, trendItemKey, isPrevMonth, FIXED_PAGES, loadSegmentLastmod, validSlug, firstSlugOfMonth, rankFlow, loadFlowChains } from "../_lib/trends.js";
-import { SEGMENTS, SEGMENT_LABELS, topNOf } from "../../js/trendSegments.js";
+import { SEGMENTS, SEGMENT_LABELS, topNOf, isRankList, YES24_AGE_SEGMENTS } from "../../js/trendSegments.js";
 import { trendsLayout, coverHtml, titleHtml, monthLabel, lineButton, loanRow, itemListLd, markTies, flowParagraph } from "../_lib/trendsPage.js";
 
 // /trends/2026-11 — 월별 독서 트렌드(2026-11-30, 2단계). 서버가 다 그린다(검색엔진이 읽는 글).
@@ -32,6 +32,8 @@ function yes24Card(it) {
 
 function sectionHeading(seg) {
   if (seg === "surge" || seg === "yes24") return SEGMENT_LABELS[seg];
+  // 예스24 연령·성별(2026-12-05): "30대 여성이 예스24에서 많이 산 책"
+  if (YES24_AGE_SEGMENTS.indexOf(seg) !== -1) return SEGMENT_LABELS[seg].replace(/^예스24 /, "") + "이 예스24에서 많이 산 책";
   return SEGMENT_LABELS[seg] + "이 많이 빌린 책";
 }
 
@@ -44,13 +46,22 @@ function describe(month, bySeg) {
   });
   var surge = (bySeg.surge || [])[0];
   if (surge) bits.push("대출 급상승 『" + surge.title + "』");
+  YES24_AGE_SEGMENTS.forEach(function (s) {
+    var top = (bySeg[s] || [])[0];
+    if (top) bits.push(SEGMENT_LABELS[s] + " 1위 『" + top.title + "』");
+  });
   // 실제로 든 구간만 말한다 — 30대만 있는 글에 "20·30대", 예스24가 없는 글에 "예스24와 함께"라고
   // 쓰면 검색 결과 문구가 내용과 어긋난다.
   var ages = ["20", "30", "40"].filter(function (a) {
     return (bySeg["f" + a] || []).length || (bySeg["m" + a] || []).length;
   });
+  var hasYes = (bySeg.yes24 || []).length || YES24_AGE_SEGMENTS.some(function (s) { return (bySeg[s] || []).length; });
+  // 예스24 연령·성별만 든 글은 도서관 이야기를 하지 않는다.
+  if (!ages.length && !(bySeg.surge || []).length && hasYes) {
+    return (monthLabel(month) + " 연령·성별 예스24 베스트셀러. " + bits.join(", ") + " — 예스24 기준.").slice(0, 300);
+  }
   var head = monthLabel(month) + " " + (ages.length ? ages.join("·") + "대 " : "") + "남녀별 도서관 대출 순위. ";
-  var tail = " — 도서관 정보나루 기준" + ((bySeg.yes24 || []).length ? ", 예스24 구매 트렌드와 함께." : ".");
+  var tail = " — 도서관 정보나루 기준" + (hasYes ? ", 예스24 구매 트렌드와 함께." : ".");
   return (head + bits.join(", ") + tail).slice(0, 300);
 }
 
@@ -74,7 +85,7 @@ async function monthlyPage(context, slug) {
   var sections = [];
   var ld = [];
   // 지난달 대비·연속 개월(2026-12-05): 앞 달 공개 글이 있으면 거기서, 없으면 카드의 지난달 순위로.
-  var loanSegs = LOAN_SEGMENTS.filter(function (s) { return bySeg[s] && bySeg[s].length; });
+  var loanSegs = SEGMENTS.filter(function (s) { return isRankList(s) && bySeg[s] && bySeg[s].length; });
   var older = loanSegs.length ? await loadFlowChains(context.env, post, loanSegs, 6) : {};
   SEGMENTS.forEach(function (seg) {
     var list = bySeg[seg];
@@ -89,7 +100,8 @@ async function monthlyPage(context, slug) {
         "</p></section>");
     } else {
       list = markTies(list.filter(function (it) { return it.rank <= LIST_LIMIT; }));
-      var isLoan = seg !== "surge";
+      var isLoan = isRankList(seg);
+      var isYes = YES24_AGE_SEGMENTS.indexOf(seg) !== -1;
       var flows = isLoan ? rankFlow([{ month: month, items: bySeg[seg] }].concat(older[seg] || [])) : {};
       sections.push('<section class="tr-section" id="' + seg + '">' +
         "<h2>" + sectionHeading(seg) + "</h2>" +
@@ -99,7 +111,10 @@ async function monthlyPage(context, slug) {
           return loanRow(shown, seg, isLoan, f);
         }).join("") + "</ol>" +
         (isLoan ? flowParagraph(list, flows, trendItemKey) : "") +
-        '<p class="tr-source">출처: 도서관 정보나루</p></section>');
+        (isYes
+          ? '<p class="tr-source">출처: 예스24' + (post.yes24_url
+            ? ' · <a href="' + escapeHtml(post.yes24_url) + '" rel="nofollow noopener" target="_blank">원문 보기</a>' : "") + "</p>"
+          : '<p class="tr-source">출처: 도서관 정보나루</p>') + "</section>");
     }
     ld.push(itemListLd(seg, list, month, origin));
   });

@@ -106,7 +106,10 @@ export function autoSlug(month, segments) {
   segments.forEach(function (s) { has[s] = true; });
   var parts = ["20", "30", "40"].filter(function (a) { return has["f" + a] || has["m" + a]; }).map(function (a) { return a + "s"; });
   if (has.surge) parts.push("surge");
-  if (has.yes24) parts.push("yes24");
+  // 예스24 연령·성별(2026-12-05): 30대만 → 2026-11-yes24-30s
+  var yAges = ["20", "30", "40"].filter(function (a) { return has["yes24_f" + a] || has["yes24_m" + a]; });
+  if (yAges.length) parts.push("yes24-" + yAges.map(function (a) { return a + "s"; }).join("-"));
+  else if (has.yes24) parts.push("yes24");
   return month + (parts.length ? "-" + parts.join("-") : "-trend");
 }
 
@@ -514,9 +517,10 @@ export function rankFlow(chain) {
         continue;
       }
       // 바로 앞 달 글이 없다 — 그 달 카드에 적힌 지난달 순위(prev_rank)로 한 달만 더 본다.
+      // "?"(0, 순위 모름)는 10위 안이었는지 알 수 없어서 연속으로 세지 않는다(2026-12-05).
       var pr = cur.prev_rank === undefined ? null : cur.prev_rank;
       if (i === 1) prev = pr;
-      if (pr !== null && pr <= TREND_LIST_LIMIT) {
+      if (pr !== null && pr >= 1 && pr <= TREND_LIST_LIMIT) {
         months++;
         if (sameAlive && pr === cur.rank) same++;
       }

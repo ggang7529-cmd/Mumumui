@@ -226,7 +226,7 @@ function renderPreview(where, items, summary) {
       meta.className = "meta";
       var bits = [it.author || "저자 없음"];
       if (it.count !== null && it.count !== undefined) bits.push("대출 " + it.count);
-      if (seg !== "surge" && seg !== "yes24") {
+      if (seg !== "surge" && seg !== "yes24") { // 대출·예스24 연령별 순위
         bits.push(it.prev_rank === 0 ? "지난달 순위 모름(?)" : it.prev_rank ? "지난달 " + it.prev_rank + "위" : "NEW");
       }
       if (it.change_note) bits.push(it.change_note);
