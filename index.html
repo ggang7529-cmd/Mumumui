@@ -51,6 +51,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://book-galpi.com">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://book-galpi.com/og-image.png?v=2">
 <!-- interactive-widget: 안드로이드 크롬에서 키보드가 올라오면 화면 높이 자체를 줄여, 아래에서 올라오는
      시트가 키보드 뒤에 숨지 않게 한다(아이폰은 이 값을 모르므로 js/main.js의 visualViewport로 맞춘다). -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
@@ -181,7 +182,8 @@
           <span class="logo-bar logo-bar--front"></span>
           <span class="logo-bar logo-bar--back"></span>
         </span>
-        <h1 class="brand-name">책갈피<span class="brand-dot" aria-hidden="true">.</span></h1>
+        <!-- 로고는 h1이 아니다(2026-12-05): 페이지마다 그 페이지의 대표 제목이 h1이다(홈 = 인트로 헤드라인). -->
+        <p class="brand-name">책갈피<span class="brand-dot" aria-hidden="true">.</span></p>
       </a>
       <div class="header-actions">
         <!-- 지금 이 브라우저의 닉네임과 등급. 아이콘을 누르면 등급 안내, 닉네임을 누르면 내 기록.

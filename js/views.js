@@ -27,7 +27,7 @@ export var VIEWS = {
   </div>
   <!-- 제목은 휴대폰 세 줄·넓은 화면 두 줄(.br-m은 휴대폰에서만 줄을 바꾼다 — 폭에 맡기면
        말 마디 가운데서 끊긴다). -->
-  <h2 class="intro-headline">책을 덮고 나면,<br> 이야기하고<br class="br-m"> 싶어지잖아요</h2>
+  <h1 class="intro-headline">책을 덮고 나면,<br> 이야기하고<br class="br-m"> 싶어지잖아요</h1>
   <p class="intro-subtext">같은 책을 읽은 사람들과 한 줄로 생각을 나눠요.</p>
   <!-- 첫 화면 장식: 글 없는 세로 책갈피 세 장을 부채꼴처럼. 순수 장식이라 데이터도 안 받고
        읽기 도구에도 숨긴다(2026-11-07 — 예전엔 오늘의 한 줄 후보 셋을 적어 넣었음). -->
@@ -75,6 +75,15 @@ export var VIEWS = {
       <button type="button" class="btn-primary bom-cta" id="bomCta">내 생각 남기기</button>
       <button type="button" class="text-link bom-past-link" id="bomPastLink" hidden>지난 이달의 책 →</button>
     </div>
+  </section>
+  <!-- 이달의 독서 트렌드 미리보기(2026-12-05): 최신 달 30대 여성 TOP 3 + /trends 링크. 서버(functions/index.js)가
+       채우고, 앱 안에서 홈으로 왔을 때는 js/render.js renderTrendPreview가 채운다. 여는 태그·빈 목록 문자열은
+       서버 치환 대상. 데이터가 없으면 숨김. -->
+  <section class="trend-preview" id="trendPreview" hidden aria-labelledby="trendPreviewTitle">
+    <h2 class="home-section-title" id="trendPreviewTitle">이달의 독서 트렌드</h2>
+    <p class="trend-preview-sub" id="trendPreviewSub"></p>
+    <ol class="trend-preview-list" id="trendPreviewList"></ol>
+    <a class="trend-preview-more" href="/trends">20·30·40대 남녀 순위 전체 보기 ›</a>
   </section>
   <!-- 오늘의 한 줄 — 얇은 구분선 아래 가운데 정렬로 한 문장만. 후보 5개(관리자 고정 +
        최근 7일 좋아요 순, functions/api/featured.js) 중 접속할 때마다 하나를 고른다

@@ -94,6 +94,15 @@ async function handle(context) {
     }
   } catch (trendErr) {
   }
+  // 홈 lastmod(2026-12-05): 홈에 보이는 것(최근 책·이달의 독서 트렌드 미리보기) 중 가장 최근에 바뀐 날.
+  try {
+    var homeMs = 0;
+    books.forEach(function (b) { homeMs = Math.max(homeMs, b.updated_at || b.created_at || 0); });
+    (typeof posts !== "undefined" && posts ? posts : []).forEach(function (p) { homeMs = Math.max(homeMs, p.updated_at || p.created_at || 0); });
+    var homeMod = homeMs ? toIsoDate(homeMs) : null;
+    if (homeMod) urls[0] = "<url><loc>" + escapeXml(origin) + "/</loc><lastmod>" + homeMod + "</lastmod></url>";
+  } catch (homeErr) {}
+
 
   var xml =
     '<?xml version="1.0" encoding="UTF-8"?>\n' +

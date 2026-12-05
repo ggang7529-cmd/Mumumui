@@ -1,3 +1,4 @@
+import { displayTitle } from "./displayTitle.js";
 // 내 책장 한 컷(예전 이름 "나의 독서 기록 만들기") — 고른 책들의 표지를 한 장짜리 이미지로 그려준다.
 //
 // 아래쪽에 책갈피 마크와 주소가 늘 함께 들어간다. 이미지가 어디로 퍼지든 주소가 같이
@@ -256,7 +257,7 @@ function spineFor(title) {
 function toPick(row) {
   return {
     key: row.isbn || row.id || row.title,
-    title: row.title || "",
+    title: displayTitle(row.title || ""),
     cover: row.cover || "",
     spine: spineFor(row.title),
     loaded: null
@@ -299,14 +300,14 @@ function buildPickTile(row, picked) {
   btn.type = "button";
   btn.className = "collage-tile" + (picked ? " is-picked" : "");
   btn.setAttribute("aria-pressed", picked ? "true" : "false");
-  btn.setAttribute("aria-label", row.title + (picked ? " 빼기" : " 담기"));
+  btn.setAttribute("aria-label", displayTitle(row.title) + (picked ? " 빼기" : " 담기"));
   btn.style.setProperty("--spine", spineFor(row.title));
 
   // 표지가 없거나 주소가 죽은 책은 제목 타일로 보여준다. 그냥 두면 깨진 이미지
   // 아이콘이 떠서, 고를 수 있는 책인지조차 알아보기 어렵다.
   var title = document.createElement("span");
   title.className = "collage-tile-title";
-  title.textContent = row.title;
+  title.textContent = displayTitle(row.title);
 
   if (row.cover) {
     var img = document.createElement("img");
@@ -372,9 +373,9 @@ function renderPicked() {
     var chip = document.createElement("button");
     chip.type = "button";
     chip.className = "collage-chip";
-    chip.setAttribute("aria-label", p.title + " 빼기");
+    chip.setAttribute("aria-label", displayTitle(p.title) + " 빼기");
     var name = document.createElement("span");
-    name.textContent = p.title;
+    name.textContent = displayTitle(p.title);
     chip.appendChild(name);
     var x = document.createElement("span");
     x.className = "collage-chip-x";

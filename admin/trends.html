@@ -81,8 +81,11 @@
       <label for="fSlug">주소 <small id="fSlugHint"></small></label>
       <input type="text" id="fSlug" maxlength="60" placeholder="2026-11-30s" autocapitalize="off" spellcheck="false">
 
-      <label for="fTitle">제목</label>
-      <input type="text" id="fTitle" maxlength="200" placeholder="2026년 11월 30대 남녀 도서관 대출 순위">
+      <label for="fTitle">제목 <small>월과 JSON의 연령대로 자동으로 채워져요. 고쳐도 돼요</small></label>
+      <div class="at-row">
+        <input type="text" id="fTitle" maxlength="200" placeholder="2026년 11월 30대 남녀 도서관 대출 순위 TOP 5" style="flex:1">
+        <button class="at-btn" type="button" id="fTitleAuto">형식대로</button>
+      </div>
 
       <label for="fSummary">한 줄 요약</label>
       <input type="text" id="fSummary" maxlength="300">
@@ -102,7 +105,7 @@
       <div id="fImagePreview"></div>
 
       <label for="fJson">순위 데이터 JSON <small>통째로 붙여넣기</small></label>
-      <textarea id="fJson" class="at-json" spellcheck="false" placeholder='{"month":"2026-11","source":"…","segments":{"f20":[{"rank":1,"title":"…","author":"…","isbn":"…","count":1234,"prev_rank":3}]}}'></textarea>
+      <textarea id="fJson" class="at-json" spellcheck="false" placeholder='{"month":"2026-11","source":"…","segments":{"f20":[{"rank":1,"title":"…","author":"…","isbn":"…","count":1234,"prev_rank":3,"note":"한 문장 소개(선택)"}]}}'></textarea>
 
       <label class="at-check"><input type="checkbox" id="fPublished"> 공개</label>
 

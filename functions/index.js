@@ -1,3 +1,6 @@
+import { displayTitle } from "../js/displayTitle.js";
+import { loadHomeTrendPreview } from "./_lib/trends.js";
+import { trendPreviewSub, trendPreviewItemsHtml } from "../js/trendPreview.js";
 import { loadShell, finishPage } from "./_lib/shell.js";
 
 function escapeHtml(s) {
@@ -19,7 +22,7 @@ function renderShelfHtml(books) {
   var cards = books.map(function (b) {
     var rating = b.rating_count > 0 ? b.rating_sum / b.rating_count : null;
     var metaText = rating !== null ? "★" + rating.toFixed(1) + " · 책갈피 " + b.comment_count : "아직 책갈피가 없어요";
-    var title = escapeHtml(b.title);
+    var title = escapeHtml(displayTitle(b.title));
     var cover = b.cover
       ? '<img class="b-cover-img" src="' + escapeHtml(b.cover) + '" alt="' + title + ' 표지" loading="lazy">'
       : "";
@@ -59,6 +62,20 @@ export async function onRequestGet(context) {
   } catch (e) {
     // 아래에서 원본 html(정적 셸)을 그대로 반환한다.
   }
+
+  // 이달의 독서 트렌드 미리보기 — 검색엔진이 따라갈 수 있게 링크까지 첫 HTML에(실패하면 숨긴 채로 둠).
+  try {
+    var tp = await loadHomeTrendPreview(context);
+    if (tp) {
+      html = html
+        .replace('<section class="trend-preview" id="trendPreview" hidden aria-labelledby="trendPreviewTitle">',
+          '<section class="trend-preview" id="trendPreview" aria-labelledby="trendPreviewTitle" data-filled="1">')
+        .replace('<p class="trend-preview-sub" id="trendPreviewSub"></p>',
+          '<p class="trend-preview-sub" id="trendPreviewSub">' + escapeHtml(trendPreviewSub(tp)) + "</p>")
+        .replace('<ol class="trend-preview-list" id="trendPreviewList"></ol>',
+          '<ol class="trend-preview-list" id="trendPreviewList">' + trendPreviewItemsHtml(tp) + "</ol>");
+    }
+  } catch (e) {}
 
   return new Response(finishPage(html), { headers: { "Content-Type": "text/html; charset=UTF-8" } });
 }

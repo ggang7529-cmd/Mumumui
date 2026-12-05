@@ -1,4 +1,4 @@
-import { SEGMENTS, SEGMENT_LABELS } from "./trendSegments.js";
+import { SEGMENTS, SEGMENT_LABELS, autoTrendTitle } from "./trendSegments.js";
 
 // /admin/trends — 독서 트렌드 글 쓰기(관리자, 2026-11-30). 비밀번호는 사이트 관리자 모드와 같은
 // localStorage 칸(chaekgalpi_admin_key, js/api.js)을 쓴다 — 홈에서 관리자 모드를 켰다면 바로 들어온다.
@@ -95,6 +95,7 @@ async function loadList() {
 function resetForm() {
   current = null;
   $("atForm").reset();
+  lastAutoTitle = "";
   setEditing(null);
   $("fImageUrl").value = "";
   $("fImagePreview").innerHTML = "";
@@ -148,6 +149,7 @@ async function loadPost(slug) {
     $("fYes24").value = p.yes24Url;
     $("fPublished").checked = p.published;
     $("fJson").value = data.json;
+    lastAutoTitle = computeAutoTitle();
     showImage(p.cardImageUrl);
     $("atFormTitle").textContent = "고치기 · /trends/" + p.slug;
     $("atDelete").hidden = false;
@@ -228,6 +230,7 @@ function renderPreview(where, items, summary) {
         bits.push(it.prev_rank === 0 ? "지난달 순위 모름(?)" : it.prev_rank ? "지난달 " + it.prev_rank + "위" : "NEW");
       }
       if (it.change_note) bits.push(it.change_note);
+      if (it.note) bits.push("소개: " + it.note);
       meta.textContent = bits.join(" · ");
       var st = document.createElement("div");
       if (it.book_id) {
@@ -394,3 +397,31 @@ $("fImage").addEventListener("change", upload);
 setEditing(null);
 if (getKey()) start();
 else showLogin();
+
+// 제목 자동(2026-12-05): 월과 JSON에 든 연령대로 "2026년 11월 30대 남녀 도서관 대출 순위 TOP 5"를 만든다
+// (js/trendSegments.js autoTrendTitle — 서버도 같은 규칙). 제목 칸이 비었거나 직접 고치지 않았으면
+// 월·JSON이 바뀔 때마다 따라 바뀌고, 손으로 고치면 그대로 둔다. "형식대로" 버튼은 언제든 다시 맞춘다.
+var lastAutoTitle = "";
+function computeAutoTitle() {
+  var data;
+  try { data = JSON.parse($("fJson").value || "{}"); } catch (e) { return ""; }
+  var month = $("fMonth").value.trim() || data.month || "";
+  var items = [];
+  Object.keys((data && data.segments) || {}).forEach(function (seg) {
+    (Array.isArray(data.segments[seg]) ? data.segments[seg] : []).forEach(function (it) {
+      var r = Number(it && it.rank);
+      if (r > 0) items.push({ segment: seg, rank: r });
+    });
+  });
+  return autoTrendTitle(month, items);
+}
+function syncAutoTitle(force) {
+  var t = computeAutoTitle();
+  var cur = $("fTitle").value.trim();
+  if (t && (force || !cur || cur === lastAutoTitle)) $("fTitle").value = t;
+  lastAutoTitle = t;
+  if (force && !t) msg("JSON에 20·30·40대 대출 순위가 있어야 제목을 만들 수 있어요. 직접 적어주세요.", true);
+}
+$("fMonth").addEventListener("input", function () { syncAutoTitle(false); });
+$("fJson").addEventListener("input", function () { syncAutoTitle(false); });
+$("fTitleAuto").addEventListener("click", function () { syncAutoTitle(true); });

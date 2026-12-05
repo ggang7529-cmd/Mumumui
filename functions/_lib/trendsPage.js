@@ -97,21 +97,65 @@ export function lineButton(it, segment) {
   return '<a class="tr-line-btn" href="' + escapeHtml(lineHref(it)) + '" data-line-book="' + escapeHtml(it.book_id || "") +
     '" data-segment="' + segment + '">' + (it.book_id ? "읽어봤다면 한 줄 남기기" : "읽어봤다면 첫 한 줄 남기기") + "</a>";
 }
-export function loanRow(it, segment, showChange, extra) {
-  var meta = [escapeHtml(it.author || "")];
-  if (it.count !== null && it.count !== undefined) meta.push("대출 " + Number(it.count).toLocaleString("ko-KR") + "회");
+// 순위 한 줄. 대출 수는 보이지 않는다(2026-12-05, 사용자 결정). note(한 문장 소개)가 있으면 제목·저자
+// 아래에, flow(js 없이 서버가 계산한 순위 흐름, functions/_lib/trends.js rankFlow)가 2개월 이상 연속이면
+// "N개월 연속" 배지를 단다.
+export function loanRow(it, segment, showChange, flow) {
   return '<li class="tr-row">' +
     '<span class="tr-rank" aria-label="' + (it.tie ? "공동 " : "") + it.rank + '위">' + it.rank +
     (it.tie ? '<small class="tr-tie" aria-hidden="true">공동</small>' : "") + "</span>" +
     coverHtml(it, 44) +
     '<div class="tr-body">' + titleHtml(it, segment) +
-    '<span class="tr-meta">' + meta.filter(Boolean).join(" · ") + "</span>" +
+    '<span class="tr-meta">' + escapeHtml(it.author || "") + "</span>" +
+    (flow && flow.months >= 2 ? '<span class="tr-streak">' + flow.months + "개월 연속</span>" : "") +
+    (it.note ? '<p class="tr-book-note">' + escapeHtml(it.note) + "</p>" : "") +
     (it.change_note ? '<span class="tr-note">' + escapeHtml(it.change_note) + "</span>" : "") +
-    (extra || "") +
     lineButton(it, segment) + "</div>" +
     (showChange ? changeHtml(it.rank, it.prev_rank) : "") +
     "</li>";
 }
+
+// 『모순』은 / 『돈의 심리학』은 — 제목 끝 글자의 받침으로 은/는.
+function topicParticle(title) {
+  // 끝 괄호(원제 등)는 빼고 본다: 『코스모스(Cosmos)』는.
+  var ch = String(title || "").replace(/\s*[(\[][^()\[\]]*[)\]]\s*$/, "").trim().slice(-1);
+  var code = ch.charCodeAt(0);
+  if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 ? "은" : "는";
+  if (/[0136789]/.test(ch)) return "은";
+  if (/[245]/.test(ch)) return "는";
+  return "은(는)";
+}
+
+var KOR_MONTHS = { 2: "두 달", 3: "석 달", 4: "넉 달", 5: "다섯 달", 6: "여섯 달" };
+
+// 순위 흐름을 문장으로(검색엔진이 읽는 글). 할 말이 없으면 "".
+//   『모순』은 두 달 연속 1위예요. / 『절창』은 이번 달 새로 4위에 올랐어요.
+//   『혼모노』는 두 달 연속 순위에 들었고, 지난달 5위에서 2위로 올랐어요.
+export function flowSentence(it, flow) {
+  if (!flow) return "";
+  var who = "『" + it.title + "』" + topicParticle(it.title);
+  var streak = flow.months >= 2 ? (KOR_MONTHS[flow.months] || flow.months + "달") + " 연속 순위에 들었" : "";
+  var prev = flow.prev;
+  if (flow.sameRank >= 2) return who + " " + (KOR_MONTHS[flow.sameRank] || flow.sameRank + "달") + " 연속 " + it.rank + "위예요.";
+  if (prev === null) return who + " 이번 달 새로 " + it.rank + "위에 올랐어요.";
+  if (prev > it.rank) return who + " " + (streak ? streak + "고, " : "") + "지난달 " + prev + "위에서 " + it.rank + "위로 올랐어요.";
+  if (prev > 0 && prev < it.rank) return who + " " + (streak ? streak + "고, " : "") + "지난달 " + prev + "위에서 " + it.rank + "위로 내려왔어요.";
+  if (streak) return who + " " + streak + "어요.";
+  return "";
+}
+
+// 한 구간의 흐름 문장 묶음(목록 아래 한 문단).
+export function flowParagraph(list, flows, keyOf) {
+  var seen = {};
+  var lines = list.map(function (it) {
+    var k = keyOf(it);
+    if (seen[k]) return "";
+    seen[k] = true;
+    return flowSentence(it, flows[k]);
+  }).filter(Boolean);
+  return lines.length ? '<p class="tr-flow-text">' + escapeHtml(lines.join(" ")) + "</p>" : "";
+}
+
 export function itemListLd(seg, list, month, origin) {
   return {
     "@type": "ItemList",

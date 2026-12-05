@@ -1,9 +1,9 @@
 import { escapeHtml } from "../_lib/html.js";
 import { canonicalOrigin } from "../_lib/origin.js";
 import { ogTrendPath } from "../_lib/ogCover.js";
-import { loadTrendPost, checkPreviewToken, validMonth, loadSegmentHistory, listPublishedPosts, trendItemKey, isPrevMonth, FIXED_PAGES, loadSegmentLastmod, validSlug, firstSlugOfMonth } from "../_lib/trends.js";
-import { SEGMENTS, SEGMENT_LABELS } from "../../js/trendSegments.js";
-import { trendsLayout, coverHtml, titleHtml, monthLabel, lineButton, loanRow, itemListLd, markTies } from "../_lib/trendsPage.js";
+import { loadTrendPost, checkPreviewToken, validMonth, loadSegmentHistory, listPublishedPosts, trendItemKey, isPrevMonth, FIXED_PAGES, loadSegmentLastmod, validSlug, firstSlugOfMonth, rankFlow, loadFlowChains } from "../_lib/trends.js";
+import { SEGMENTS, SEGMENT_LABELS, topNOf } from "../../js/trendSegments.js";
+import { trendsLayout, coverHtml, titleHtml, monthLabel, lineButton, loanRow, itemListLd, markTies, flowParagraph } from "../_lib/trendsPage.js";
 
 // /trends/2026-11 — 월별 독서 트렌드(2026-11-30, 2단계). 서버가 다 그린다(검색엔진이 읽는 글).
 // 3단계의 고정 페이지(/trends/20s-women 등)도 이 라우트로 들어온다(아래 fixedPage).
@@ -73,6 +73,9 @@ async function monthlyPage(context, slug) {
   var cardAbs = post.card_image_url ? origin + ogTrendPath(slug, post.card_image_url) : origin + "/og-image.png?v=2";
   var sections = [];
   var ld = [];
+  // 지난달 대비·연속 개월(2026-12-05): 앞 달 공개 글이 있으면 거기서, 없으면 카드의 지난달 순위로.
+  var loanSegs = LOAN_SEGMENTS.filter(function (s) { return bySeg[s] && bySeg[s].length; });
+  var older = loanSegs.length ? await loadFlowChains(context.env, post, loanSegs, 6) : {};
   SEGMENTS.forEach(function (seg) {
     var list = bySeg[seg];
     if (!list || !list.length) return;
@@ -86,9 +89,16 @@ async function monthlyPage(context, slug) {
         "</p></section>");
     } else {
       list = markTies(list.filter(function (it) { return it.rank <= LIST_LIMIT; }));
+      var isLoan = seg !== "surge";
+      var flows = isLoan ? rankFlow([{ month: month, items: bySeg[seg] }].concat(older[seg] || [])) : {};
       sections.push('<section class="tr-section" id="' + seg + '">' +
         "<h2>" + sectionHeading(seg) + "</h2>" +
-        '<ol class="tr-list">' + list.map(function (it) { return loanRow(it, seg, seg !== "surge"); }).join("") + "</ol>" +
+        '<ol class="tr-list">' + list.map(function (it) {
+          var f = flows[trendItemKey(it)];
+          var shown = f ? Object.assign({}, it, { prev_rank: f.prev }) : it;
+          return loanRow(shown, seg, isLoan, f);
+        }).join("") + "</ol>" +
+        (isLoan ? flowParagraph(list, flows, trendItemKey) : "") +
         '<p class="tr-source">출처: 도서관 정보나루</p></section>');
     }
     ld.push(itemListLd(seg, list, month, origin));
@@ -157,41 +167,9 @@ async function monthlyPage(context, slug) {
 
 
 // ── 고정 페이지(2026-11-30, 3단계) ────────────────────────────────────────────────
-// /trends/20s-women 등 — 늘 가장 최근 달의 그 구간 TOP 10. 월별 페이지와 겹치지 않게 여러 달을
-// 비교한 값(연속 TOP 10 개월 수, 새로 진입, 가장 많이 오름, 달별 1위)을 서버에서 계산해 붙인다.
+// /trends/20s-women 등 — 늘 가장 최근 달의 그 구간 순위(10위까지). 월별 페이지와 겹치지 않게 여러 달을
+// 비교한 값(연속 개월 수, 새로 진입, 가장 많이 오름, 달별 1위)을 서버에서 계산해 붙인다.
 var HISTORY_MONTHS = 6;
-
-// 각 책이 최근 몇 달 연속으로 TOP 10에 있었는지(이번 달 포함). 달이 비면(글이 없는 달) 끊긴다.
-function streaks(history) {
-  var out = {};
-  var tops = history.map(function (m) {
-    var set = {};
-    m.items.forEach(function (it) { if (it.rank <= LIST_LIMIT) set[trendItemKey(it)] = true; });
-    return set;
-  });
-  history[0].items.forEach(function (it) {
-    if (it.rank > LIST_LIMIT) return;
-    var k = trendItemKey(it);
-    var n = 1;
-    for (var i = 1; i < history.length; i++) {
-      if (!isPrevMonth(history[i].post.month, history[i - 1].post.month) || !tops[i][k]) break;
-      n++;
-    }
-    out[k] = n;
-  });
-  return out;
-}
-
-// 지난달 순위: 지난달 글이 있으면 거기서 찾고(30위까지 저장돼 있음), 없으면 붙여넣은 prev_rank.
-// null = NEW, 0 = 지난달에도 있었지만 순위 모름("?"), 1 이상 = 지난달 순위.
-function prevRankOf(it, prevMonth) {
-  if (prevMonth) {
-    var k = trendItemKey(it);
-    var hit = prevMonth.items.filter(function (p) { return trendItemKey(p) === k; })[0];
-    return hit ? hit.rank : null;
-  }
-  return it.prev_rank === undefined ? null : it.prev_rank;
-}
 
 function miniBook(it, segment) {
   return titleHtml(it, segment) + (it.author ? '<span class="tr-meta"> · ' + escapeHtml(it.author) + "</span>" : "");
@@ -207,32 +185,31 @@ async function fixedPage(context, slug) {
   var latest = history[0];
   var month = latest.post.month;
   var label = monthLabel(month);
-  var prevMonth = history[1] && isPrevMonth(history[1].post.month, month) ? history[1] : null;
   var top = markTies(latest.items.filter(function (it) { return it.rank <= LIST_LIMIT; }));
-  var streak = streaks(history);
+  // TOP N = 실제로 보이는 마지막 순위 숫자(공동 순위면 그 숫자, 2026-12-05 사용자 결정).
+  var topN = topNOf(top);
+  var flows = rankFlow(history.map(function (m) { return { month: m.post.month, items: m.items }; }));
+  function flowOf(it) { return flows[trendItemKey(it)] || { months: 1, sameRank: 1, prev: null }; }
 
-  // 이번 달 TOP 10 — 줄마다 "N개월 연속"을 덧붙인다.
+  // 이번 달 순위 — 줄마다 지난달 대비와 "N개월 연속"을 덧붙인다.
   var rows = top.map(function (it) {
-    var n = streak[trendItemKey(it)] || 1;
-    var prev = prevRankOf(it, prevMonth);
-    var shown = Object.assign({}, it, { prev_rank: prev });
-    var extra = n >= 2 ? '<span class="tr-streak">' + n + "개월 연속 TOP 10</span>" : "";
-    return loanRow(shown, seg, true, extra);
+    var f = flowOf(it);
+    return loanRow(Object.assign({}, it, { prev_rank: f.prev }), seg, true, f);
   }).join("");
 
   // 여러 달 흐름
-  var longest = top.map(function (it) { return { it: it, n: streak[trendItemKey(it)] || 1 }; })
+  var longest = top.map(function (it) { return { it: it, n: flowOf(it).months }; })
     .filter(function (x) { return x.n >= 2; })
     .sort(function (a, b) { return b.n - a.n || a.it.rank - b.it.rank; });
-  var fresh = top.filter(function (it) { return prevRankOf(it, prevMonth) === null; });
+  var fresh = top.filter(function (it) { return flowOf(it).prev === null; });
   var risers = top.map(function (it) {
-    var prev = prevRankOf(it, prevMonth);
+    var prev = flowOf(it).prev;
     return { it: it, up: prev ? prev - it.rank : 0, prev: prev };
   }).filter(function (x) { return x.up > 0; }).sort(function (a, b) { return b.up - a.up || a.it.rank - b.it.rank; }).slice(0, 3);
 
   var flow = [];
   if (longest.length) {
-    flow.push('<div class="tr-flow"><h3>몇 달째 TOP 10에 있는 책</h3><ul>' + longest.map(function (x) {
+    flow.push('<div class="tr-flow"><h3>몇 달째 순위에 있는 책</h3><ul>' + longest.map(function (x) {
       return "<li>" + miniBook(x.it, seg) + ' <span class="tr-streak">' + x.n + "개월 연속</span></li>";
     }).join("") + "</ul></div>");
   }
@@ -271,7 +248,7 @@ async function fixedPage(context, slug) {
 
   var h1 = conf.who + "이 요즘 많이 빌리는 책";
   var title = h1 + " - 월별 도서관 대출 순위 | 책갈피";
-  var description = (label + " 기준 " + conf.who + " 도서관 대출 TOP 10: " +
+  var description = (label + " 기준 " + conf.who + " 도서관 대출 TOP " + topN + ": " +
     top.slice(0, 3).map(function (it) { return it.rank + "위 『" + it.title + "』"; }).join(", ") +
     ". 몇 달째 순위에 있는 책, 새로 오른 책, 최근 " + history.length + "개월 1위까지 — 도서관 정보나루 기준.").slice(0, 300);
 
@@ -282,8 +259,8 @@ async function fixedPage(context, slug) {
     "<h1>" + h1 + "</h1>" +
     '<p class="tr-period">' + label + " 순위 기준 · 매달 새 순위로 바뀌어요 · 출처: 도서관 정보나루</p>" +
     "</header>" +
-    '<section class="tr-section" id="top10"><h2>' + label + " " + conf.who + " 대출 TOP 10</h2>" +
-    '<ol class="tr-list">' + rows + "</ol>" +
+    '<section class="tr-section" id="top10"><h2>' + label + " " + conf.who + " 대출 TOP " + topN + "</h2>" +
+    '<ol class="tr-list">' + rows + "</ol>" + flowParagraph(top, flows, trendItemKey) +
     '<p class="tr-source">출처: 도서관 정보나루 · <a href="/trends/' + latest.post.slug + '">' + label + " 글 전체 보기</a></p></section>" +
     '<section class="tr-section" id="flow"><h2>여러 달 흐름</h2>' + flow.join("") + "</section>" +
     (firsts && history.length >= 2 ? '<section class="tr-section" id="firsts"><h2>최근 ' + history.length + "개월 " + conf.who + ' 1위</h2><ol class="tr-firsts">' + firsts + "</ol></section>" : "") +

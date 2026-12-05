@@ -1,3 +1,4 @@
+import { displayTitle } from "../js/displayTitle.js";
 import { canonicalOrigin } from "./_lib/origin.js";
 function escapeXml(s) {
   return String(s).replace(/[&<>"']/g, function (c) {
@@ -39,7 +40,7 @@ async function handle(context) {
 
     return (
       "<item>" +
-      "<title>" + escapeXml(b.title + " - " + b.author) + "</title>" +
+      "<title>" + escapeXml(displayTitle(b.title) + " - " + b.author) + "</title>" +
       "<link>" + escapeXml(link) + "</link>" +
       '<guid isPermaLink="true">' + escapeXml(link) + "</guid>" +
       "<pubDate>" + new Date(b.created_at).toUTCString() + "</pubDate>" +

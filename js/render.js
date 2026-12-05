@@ -1,3 +1,5 @@
+import { trendPreviewSub, trendPreviewItemsHtml } from "./trendPreview.js";
+import { displayTitle } from "./displayTitle.js";
 import { $id, mount, unmount } from "./mount.js";
 import { state, dom, AUTH_MODE, openDetail, showView, rateBook, openMyShelf, startBookRegistration, closeSearchSheet, openProfile, openLevelGuide, openLevelRanking, closeLevelGuide, NICK_PROMPT_KEY, isBomBook, deleteBookOfMonth, shareSetCard, shareLineFor } from "./main.js";
 import { withNickname } from "./nickAuth.js";
@@ -210,7 +212,7 @@ export function selectBook(b) {
     $cover.appendChild(img);
   }
   // 판본을 묶은 줄의 정리된 제목이 아니라 실제로 저장될 제목을 보여준다.
-  $id("selectedBookTitle").textContent = b.title;
+  $id("selectedBookTitle").textContent = displayTitle(b.title);
   $id("selectedBookAuthor").textContent = b.author ? " · " + b.author : "";
 
   var existing = !!b.existingId;
@@ -277,7 +279,7 @@ function buildResultRow(opts) {
   var info = document.createElement("div");
   var t = document.createElement("div");
   t.className = "book-result-title";
-  t.textContent = opts.title;
+  t.textContent = displayTitle(opts.title);
   var a = document.createElement("div");
   a.className = "book-result-author";
   // 여러 판본을 묶은 줄에서는 출판사가 판본마다 다를 수 있어 대표 판본 것만 적으면
@@ -362,7 +364,7 @@ export function renderSiteSearch() {
     var info = document.createElement("div");
     var t = document.createElement("div");
     t.className = "book-result-title";
-    t.textContent = r.title;
+    t.textContent = displayTitle(r.title);
     var a = document.createElement("div");
     a.className = "book-result-author";
     a.textContent = r.author;
@@ -857,7 +859,7 @@ function buildBookCard(r) {
     card.href = "/book/" + encodeURIComponent(r.id);
     // 표지 이미지가 없으면 제목을 크게 조판한 "책등"으로 보여준다(css의 .book-card--typo).
     card.className = r.cover ? "book-card" : "book-card book-card--typo";
-    card.setAttribute("aria-label", r.title + ", " + r.author + ", " +
+    card.setAttribute("aria-label", displayTitle(r.title) + ", " + r.author + ", " +
       (rating ? "평점 " + rating.avg.toFixed(1) + "점, 참여자 " + rating.count + "명" : "아직 평점 없음"));
 
     // 표지는 깨끗하게 둔다 — 그 위에는 NEW 표시만 얹는다. 표지 이미지가 없는 책은 색 배경에
@@ -867,13 +869,13 @@ function buildBookCard(r) {
     coverBox.style.setProperty("--cover", coverFor(r.title));
     // 표지가 없을 때 CSS(.book-card--typo .b-cover::before)가 content: attr(data-title)로
     // 읽어 책등에 제목을 찍는다.
-    coverBox.dataset.title = r.title;
+    coverBox.dataset.title = displayTitle(r.title);
 
     if (r.cover) {
       var img = document.createElement("img");
       img.className = "b-cover-img";
       img.src = upscaleCover(r.cover);
-      img.alt = r.title + " 표지";
+      img.alt = displayTitle(r.title) + " 표지";
       coverBox.appendChild(img);
     }
 
@@ -904,7 +906,7 @@ function buildBookCard(r) {
 
     var titleEl = document.createElement("div");
     titleEl.className = "b-title";
-    titleEl.textContent = r.title;
+    titleEl.textContent = displayTitle(r.title);
     info.appendChild(titleEl);
 
     // 리디자인 B안: 제목 → 대표 한 줄 → "★4.0 · 책갈피 2" 순서.
@@ -1124,13 +1126,13 @@ export function renderMyShelf() {
     }
     var spine = document.createElement("span");
     spine.className = "my-tile-spine";
-    spine.textContent = b.title;
+    spine.textContent = displayTitle(b.title);
     cover.appendChild(spine);
     a.appendChild(cover);
 
     var title = document.createElement("span");
     title.className = "my-tile-title";
-    title.textContent = b.title;
+    title.textContent = displayTitle(b.title);
     a.appendChild(title);
 
     if (tab === "rated" && b.rating) a.appendChild(buildStarRow(b.rating, "my-tile-stars"));
@@ -1272,7 +1274,7 @@ export function renderProfile() {
 
       var meta = document.createElement("span");
       meta.className = "pr-meta";
-      meta.textContent = r.book_title + " · ★" + r.rating + (r.likes ? " · 좋아요 " + r.likes : "") + " · " + formatDate(r.created_at);
+      meta.textContent = displayTitle(r.book_title) + " · ★" + r.rating + (r.likes ? " · 좋아요 " + r.likes : "") + " · " + formatDate(r.created_at);
       main.appendChild(meta);
 
       li.appendChild(main);
@@ -1488,7 +1490,7 @@ export function renderFeatured() {
     link.appendChild(line);
     var meta = document.createElement("span");
     meta.className = "today-meta";
-    meta.textContent = r.title + " · " + r.author + (r.rating ? "  ★" + r.rating : "");
+    meta.textContent = displayTitle(r.title) + " · " + r.author + (r.rating ? "  ★" + r.rating : "");
     link.appendChild(meta);
     link.addEventListener("click", function (e) {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -1779,7 +1781,7 @@ export function renderDetail() {
     return;
   }
 
-  $id("detailTitle").textContent = r.title;
+  $id("detailTitle").textContent = displayTitle(r.title);
   // "저자 · 분류". 출판사는 아직 DB에 저장하지 않아서(카카오 결과에는 있음) 빠져 있다.
   var genre = genreOfBook(r);
   $id("detailAuthor").textContent = r.author + (genre && genre !== "기타" ? " · " + genre : "");
@@ -1794,12 +1796,12 @@ export function renderDetail() {
   $detailCover.innerHTML = "";
   $detailCover.style.setProperty("--cover", coverFor(r.title));
   // 목록 카드와 같은 규칙: 표지가 없으면 제목을 조판한 책등으로 보여준다.
-  $detailCover.dataset.title = r.title;
+  $detailCover.dataset.title = displayTitle(r.title);
   $detailCover.classList.toggle("detail-cover--typo", !r.cover);
   if (r.cover) {
     var coverImg = document.createElement("img");
     coverImg.src = upscaleCover(r.cover);
-    coverImg.alt = r.title + " 표지";
+    coverImg.alt = displayTitle(r.title) + " 표지";
     $detailCover.appendChild(coverImg);
   }
   // 표지 위로 튀어나온 책갈피 탭(리디자인 B안) — 홈 카드와 같은 규칙.
@@ -2299,7 +2301,7 @@ export function renderRandomCard(b) {
   if (b.cover) {
     var img = document.createElement("img");
     img.src = upscaleCover(b.cover);
-    img.alt = b.title + " 표지";
+    img.alt = displayTitle(b.title) + " 표지";
     dom.randomCardCover.appendChild(img);
   }
 }
@@ -2419,13 +2421,13 @@ function bomCoverInto(el, item) {
   if (item.cover) {
     var img = document.createElement("img");
     img.src = upscaleCover(item.cover);
-    img.alt = item.title + " 표지";
+    img.alt = displayTitle(item.title) + " 표지";
     img.loading = "lazy";
     el.appendChild(img);
   } else {
     var t = document.createElement("span");
     t.className = "bom-cover-typo";
-    t.textContent = item.title;
+    t.textContent = displayTitle(item.title);
     el.appendChild(t);
   }
 }
@@ -2456,7 +2458,7 @@ export function renderBookOfMonth() {
     tab.setAttribute("aria-hidden", "true");
     $bomCover.appendChild(tab);
   });
-  $id("bomTitle").textContent = b.title;
+  $id("bomTitle").textContent = displayTitle(b.title);
   // "저자 · 책갈피 N장" — N은 이 책의 한 줄 수(책장 목록이 아직 없으면 저자만).
   var bomBook = findBook(b.bookId);
   $id("bomAuthor").textContent = b.author +
@@ -2528,7 +2530,7 @@ export function renderBomPast() {
     body.appendChild(label);
     var title = document.createElement("p");
     title.className = "bom-title";
-    title.textContent = item.title;
+    title.textContent = displayTitle(item.title);
     body.appendChild(title);
     var author = document.createElement("p");
     author.className = "bom-author";
@@ -2569,7 +2571,7 @@ function buildRelatedLink(b, gaEvent) {
   var a = document.createElement("a");
   a.className = "also-book";
   a.href = "/book/" + encodeURIComponent(b.id);
-  a.setAttribute("aria-label", b.title);
+  a.setAttribute("aria-label", displayTitle(b.title));
   var cover = document.createElement("span");
   cover.className = "also-cover";
   cover.style.setProperty("--cover", coverFor(b.title));
@@ -2583,7 +2585,7 @@ function buildRelatedLink(b, gaEvent) {
     cover.classList.add("also-cover--typo");
     var t = document.createElement("span");
     t.className = "also-cover-typo";
-    t.textContent = b.title;
+    t.textContent = displayTitle(b.title);
     cover.appendChild(t);
   }
   for (var i = 0; i < Math.min(b.commentCount || 0, 2); i++) {
@@ -2595,7 +2597,7 @@ function buildRelatedLink(b, gaEvent) {
   a.appendChild(cover);
   var title = document.createElement("span");
   title.className = "also-name";
-  title.textContent = b.title;
+  title.textContent = displayTitle(b.title);
   a.appendChild(title);
   a.addEventListener("click", function (e) {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -2680,4 +2682,22 @@ export function renderColorPicker(box, value, onSelect) {
     b.addEventListener("click", function () { onSelect(c); });
     box.appendChild(b);
   });
+}
+
+
+// 홈 "이달의 독서 트렌드" 미리보기(js/trendPreview.js). 홈 첫 HTML이면 서버가 이미 채워 두었고
+// (data-filled), 책 페이지 등에서 들어와 홈을 앱 안에서 열 때만 받아서 같은 모양으로 그린다.
+var trendPreviewLoading = false;
+export function renderTrendPreview() {
+  var sec = $id("trendPreview");
+  if (!sec || sec.dataset.filled || trendPreviewLoading) return;
+  trendPreviewLoading = true;
+  api("/api/trends/preview").then(function (res) {
+    var data = res && res.preview;
+    if (!data || !data.items || !data.items.length) return;
+    $id("trendPreviewSub").textContent = trendPreviewSub(data);
+    $id("trendPreviewList").innerHTML = trendPreviewItemsHtml(data);
+    sec.dataset.filled = "1";
+    sec.hidden = false;
+  }).catch(function () {}).then(function () { trendPreviewLoading = false; });
 }

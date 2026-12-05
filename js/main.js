@@ -1,3 +1,4 @@
+import { displayTitle } from "./displayTitle.js";
 import { $id, mount, unmount } from "./mount.js";
 import { VIEW_FRAGMENTS } from "./views.js";
 import {
@@ -14,6 +15,7 @@ import {
 import { initCollage, openCollage } from "./collage.js";
 import { nicknameKey } from "./pinRules.js";
 import { withNickname, ensureNickname, openPinSheet } from "./nickAuth.js";
+import { renderTrendPreview } from "./render.js";
 import { formatAdminNickRow, renderBookOfMonth, renderBomPast, renderAlsoBooks, renderColorPicker, renderBookTrends } from "./render.js";
 import { BOOKMARK_COLORS, normalizeBookmarkColor, bookmarkColorOf } from "./bookmarkColor.js";
 import { drawShareOne, drawShareSet, saveShareCard } from "./shareCard.js";
@@ -538,7 +540,7 @@ export function shareLineCard(bookId, from) {
   var book = findBook(bookId);
   if (!line || !book) return;
   var canvas = drawShareOne({
-    name: line.name, text: line.text, title: book.title, rating: line.rating,
+    name: line.name, text: line.text, title: displayTitle(book.title), rating: line.rating,
     color: bookmarkColorOf(line.id, line.color)
   });
   var via = saveShareCard(canvas, "책갈피-" + book.title + ".png");
@@ -563,7 +565,7 @@ export function shareSetCard() {
   });
   var canvas = drawShareSet({
     name: data.nickname, label: label, count: list.length,
-    items: list.slice(0, 5).map(function (r) { return { title: r.book_title, color: bookmarkColorOf(r.id, r.color) }; }),
+    items: list.slice(0, 5).map(function (r) { return { title: displayTitle(r.book_title), color: bookmarkColorOf(r.id, r.color) }; }),
     best: best ? best.text : ""
   });
   var via = saveShareCard(canvas, "책갈피-" + data.nickname + ".png");
@@ -1127,7 +1129,7 @@ function openLineSheet() {
   var lineBook = findBook(state.currentId);
   var stars = "";
   for (var si = 1; si <= 5; si++) stars += si <= (my.rating || 0) ? "★" : "☆";
-  $id("lineSheetSub").textContent = (lineBook ? lineBook.title + " · " : "") + stars + " · 태그만 골라도 OK";
+  $id("lineSheetSub").textContent = (lineBook ? displayTitle(lineBook.title) + " · " : "") + stars + " · 태그만 골라도 OK";
   // 이달의 책이면 그 질문을 한 줄 칸의 안내 문구로.
   dom.lineText.placeholder = isBomBook(state.currentId) ? state.bom.question : "한 줄로 남겨보세요";
   renderLineNickname(false);
@@ -1324,7 +1326,7 @@ function drawRandomBook() {
 
 function finishRandomDraw(b) {
   state.randomPickedId = b.id;
-  $id("randomInfoTitle").textContent = b.title;
+  $id("randomInfoTitle").textContent = displayTitle(b.title);
   $id("randomInfoAuthor").textContent = b.author;
 
   var rating = bookRating(b);
@@ -2068,6 +2070,7 @@ else showView("library");
 refreshBooks();
 refreshFeatured();
 refreshBookOfMonth();
+renderTrendPreview();
 
 // PWA 서비스워커 등록. 새 워커가 설치되고 나서(즉 배포로 파일이 바뀌어서
 // 대기 상태가 되었을 때) 안내 배너를 띄워 새로고침을 유도한다.

@@ -1,6 +1,7 @@
+import { displayTitle } from "../../js/displayTitle.js";
 import { bookKey, sameIsbn, titleKey, firstAuthorKey } from "../../js/bookIdentity.js";
 import { extractIsbn13 } from "./bookClass.js";
-import { SEGMENTS, SEGMENT_LABELS } from "../../js/trendSegments.js";
+import { SEGMENTS, SEGMENT_LABELS, autoTrendTitle, isAutoStyleTrendTitle, TREND_LIST_LIMIT } from "../../js/trendSegments.js";
 
 // 글 표. 한 달에 글이 여럿일 수 있어(30대 글·20대 글 따로, 2026-11-30 사용자 결정) 주소용 slug가
 // 열쇠이고 month는 겹쳐도 된다.
@@ -16,7 +17,7 @@ var CREATE = [
   POSTS_TABLE("trend_posts"),
   "CREATE TABLE IF NOT EXISTS trend_items (post_id TEXT NOT NULL, segment TEXT NOT NULL, pos INTEGER NOT NULL, " +
     "rank INTEGER NOT NULL, title TEXT NOT NULL, author TEXT, isbn TEXT, count INTEGER, prev_rank INTEGER, change_note TEXT, " +
-    "book_id TEXT, cover TEXT, PRIMARY KEY (post_id, segment, pos))",
+    "book_id TEXT, cover TEXT, note TEXT, PRIMARY KEY (post_id, segment, pos))",
   "CREATE INDEX IF NOT EXISTS idx_trend_items_book ON trend_items (book_id)",
   "CREATE INDEX IF NOT EXISTS idx_trend_items_isbn ON trend_items (isbn)",
   "CREATE TABLE IF NOT EXISTS trend_images (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data BLOB NOT NULL, created_at INTEGER NOT NULL)"
@@ -27,6 +28,42 @@ export async function ensureTrends(env) {
   await env.DB.batch(CREATE.map(function (s) { return env.DB.prepare(s); }));
   await migrateItemsPos(env);
   await migratePostsSlug(env);
+  await migrateItemsNote(env);
+  await normalizeTitles(env);
+}
+
+// 책마다 한 문장 소개 note(2026-12-05). 예전 표에는 칸이 없어서 처음 한 번 더한다.
+var noteChecked = false;
+async function migrateItemsNote(env) {
+  if (noteChecked) return;
+  var cols = (await env.DB.prepare("PRAGMA table_info(trend_items)").all()).results || [];
+  if (!cols.some(function (c) { return c.name === "note"; })) {
+    await env.DB.prepare("ALTER TABLE trend_items ADD COLUMN note TEXT").run();
+  }
+  noteChecked = true;
+}
+
+// 월별 글 제목 통일(2026-12-05, 사용자 요청): 예전에 손으로 적은 "26년 11월 30대 남녀 대출 순위 TOP 5"
+// 같은 제목을 "2026년 11월 30대 남녀 도서관 대출 순위 TOP 5" 형식(js/trendSegments.js autoTrendTitle)으로
+// 바꿔 둔다. 같은 뜻의 옛 형식만 고치고(isAutoStyleTrendTitle) 전혀 다른 제목은 그대로. 주소(slug)는 그대로.
+// 이미 맞는 제목이면 아무것도 안 쓴다. 바뀐 글은 updated_at도 올려 사이트맵 lastmod가 따라온다.
+var titlesChecked = false;
+async function normalizeTitles(env) {
+  if (titlesChecked) return;
+  titlesChecked = true;
+  var posts = (await env.DB.prepare("SELECT id, month, title FROM trend_posts").all()).results || [];
+  var todo = posts.filter(function (p) { return isAutoStyleTrendTitle(p.title); });
+  if (!todo.length) return;
+  var items = (await env.DB.prepare("SELECT post_id, segment, rank FROM trend_items").all()).results || [];
+  var now = Date.now();
+  var stmts = [];
+  todo.forEach(function (p) {
+    var t = autoTrendTitle(p.month, items.filter(function (it) { return it.post_id === p.id; }));
+    if (t && t !== p.title) {
+      stmts.push(env.DB.prepare("UPDATE trend_posts SET title = ?1, updated_at = ?2 WHERE id = ?3").bind(t, now, p.id));
+    }
+  });
+  if (stmts.length) await env.DB.batch(stmts);
 }
 
 // 한 달 여러 글(2026-11-30): 처음 만든 trend_posts는 month가 UNIQUE였다. slug 칸을 더하고 month의
@@ -162,7 +199,9 @@ export function parseTrendJson(raw) {
         count: intOrNull(it.count),
         prev_rank: prev,
         order: i,
-        change_note: str(it.change_note, 300) || null
+        change_note: str(it.change_note, 300) || null,
+        // 한 문장 소개(선택). 있으면 화면의 제목·저자 아래에 나온다.
+        note: str(it.note, 200) || null
       });
     });
   });
@@ -280,6 +319,7 @@ export async function loadTrendPost(context, slug, opts) {
     "WHERE i.post_id = ?1"
   ).bind(post.id).all()).results || [];
   await attachMissingBooks(context, items);
+  items.forEach(cleanTitle);
   items.sort(function (a, b) { return SEGMENTS.indexOf(a.segment) - SEGMENTS.indexOf(b.segment) || a.pos - b.pos; });
   return { post: post, items: items };
 }
@@ -341,6 +381,7 @@ export async function loadSegmentHistory(context, segment, months) {
   var rows = (await stmt.bind.apply(stmt, [segment].concat(ids)).all()).results || [];
   // 최신 달 것만 다시 매칭한다(화면 링크가 걸리는 건 그 달 TOP 10과 1위 목록뿐이라).
   await attachMissingBooks(context, rows.filter(function (r) { return r.post_id === ids[0]; }));
+  rows.forEach(cleanTitle);
   return posts.map(function (p) {
     return { post: p, items: rows.filter(function (r) { return r.post_id === p.id; }) };
   });
@@ -439,4 +480,97 @@ export async function loadSegmentLastmod(env) {
   var out = {};
   rows.forEach(function (r) { out[r.segment] = r.mod; });
   return out;
+}
+
+
+// ── 순위 흐름(2026-12-05) ───────────────────────────────────────────────────────
+// 한 구간의 달별 순위 묶음(최신순, [{month, slug, items}])에서 이번 달 책마다
+//   months   = 몇 달 연속 순위(10위까지)에 있었는지(이번 달 포함)
+//   sameRank = 몇 달 연속 같은 순위였는지(이번 달 포함)
+//   prev     = 지난달 순위(null = NEW, 0 = 있었지만 순위 모름, 1 이상 = 순위)
+// 앞 달 글이 있으면 거기서 찾고(달이 비면 끊김), 가장 오래된 달에 닿으면 그 달 카드에 적힌 prev_rank로
+// 한 달을 더 본다(지금은 11월 글뿐이라 "두 달 연속"은 카드의 지난달 순위에서 나온다).
+export function rankFlow(chain) {
+  var out = {};
+  if (!chain.length) return out;
+  var lists = chain.map(function (m) {
+    var map = {};
+    m.items.forEach(function (it) { if (it.rank <= TREND_LIST_LIMIT && !map[trendItemKey(it)]) map[trendItemKey(it)] = it; });
+    return map;
+  });
+  chain[0].items.forEach(function (it) {
+    if (it.rank > TREND_LIST_LIMIT) return;
+    var k = trendItemKey(it);
+    var months = 1, same = 1, sameAlive = true, cur = it, prev = null;
+    for (var i = 1; ; i++) {
+      if (i < chain.length && isPrevMonth(chain[i].month, chain[i - 1].month)) {
+        var full = chain[i].items.filter(function (o) { return trendItemKey(o) === k; })[0];
+        if (i === 1) prev = full ? full.rank : null;
+        var hit = lists[i][k];
+        if (!hit) break;
+        months++;
+        if (sameAlive && hit.rank === cur.rank) same++; else sameAlive = false;
+        cur = hit;
+        continue;
+      }
+      // 바로 앞 달 글이 없다 — 그 달 카드에 적힌 지난달 순위(prev_rank)로 한 달만 더 본다.
+      var pr = cur.prev_rank === undefined ? null : cur.prev_rank;
+      if (i === 1) prev = pr;
+      if (pr !== null && pr <= TREND_LIST_LIMIT) {
+        months++;
+        if (sameAlive && pr === cur.rank) same++;
+      }
+      break;
+    }
+    out[k] = { months: months, sameRank: same, prev: prev };
+  });
+  return out;
+}
+
+// 이 글의 구간들에 대해, 이 글의 달과 그 앞 달들(공개 글만, 최대 months개월)을 구간별 묶음으로.
+// 반환 {segment: [{month, slug, items}]} — [0]은 이 글.
+export async function loadFlowChains(env, post, segments, months) {
+  var rows = (await env.DB.prepare(
+    "SELECT p.id, p.slug, p.month, p.created_at, i.segment, i.rank, i.title, i.author, i.isbn, i.prev_rank, i.book_id " +
+    "FROM trend_posts p JOIN trend_items i ON i.post_id = p.id WHERE p.published = 1 AND p.month < ?1"
+  ).bind(post.month).all()).results || [];
+  rows.forEach(cleanTitle);
+  var out = {};
+  segments.forEach(function (seg) {
+    var byMonth = {};
+    rows.forEach(function (r) {
+      if (r.segment !== seg) return;
+      var m = byMonth[r.month];
+      if (m && m.id !== r.id) return;
+      if (!m) m = byMonth[r.month] = { id: r.id, month: r.month, slug: r.slug, items: [] };
+      m.items.push(r);
+    });
+    var older = Object.keys(byMonth).sort().reverse().slice(0, months - 1).map(function (k) { return byMonth[k]; });
+    out[seg] = older;
+  });
+  return out;
+}
+
+// 화면에 쓰는 제목은 판매용 괄호 문구를 뗀 것(js/displayTitle.js). 책 매칭(attachMissingBooks)이 끝난 뒤에.
+function cleanTitle(it) { it.title = displayTitle(it.title); }
+
+// 홈 "이달의 독서 트렌드" 미리보기(2026-12-05): 30대 여성이 든 가장 최근 공개 글의 위에서 3권.
+// 책갈피 책이면 책 페이지로, 아니면 그 글의 30대 여성 칸으로. 없으면 null.
+export async function loadHomeTrendPreview(context) {
+  var seg = "f30";
+  var hist = await loadSegmentHistory(context, seg, 1);
+  if (!hist.length) return null;
+  var latest = hist[0];
+  var items = latest.items.filter(function (it) { return it.rank <= 3; }).slice(0, 3).map(function (it) {
+    return {
+      rank: it.rank,
+      title: it.title,
+      author: it.author || "",
+      cover: it.book_cover || it.cover || "",
+      href: it.book_id ? "/book/" + encodeURIComponent(it.book_id) : "/trends/" + latest.post.slug + "#" + seg
+    };
+  });
+  if (!items.length) return null;
+  var m = latest.post.month.match(/^(\d{4})-(\d{2})$/);
+  return { label: m[1] + "년 " + Number(m[2]) + "월", who: SEGMENT_LABELS[seg], slug: latest.post.slug, items: items };
 }

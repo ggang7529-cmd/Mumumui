@@ -5794,6 +5794,9 @@ a.tr-title { text-decoration: underline; text-decoration-color: var(--line); tex
 a.tr-title:hover { text-decoration-color: currentColor; }
 .tr-meta { color: var(--muted); font-size: .85rem; line-height: 1.45; }
 .tr-note { font-size: .85rem; color: var(--ink); font-weight: 700; }
+/* 책마다 한 문장 소개(관리자 JSON의 note)와 구간 아래 순위 흐름 문장(2026-12-05). */
+.tr-book-note { margin: 2px 0 0; font-size: .86rem; line-height: 1.5; color: var(--ink); }
+.tr-flow-text { margin: 4px 0 6px; font-size: .9rem; line-height: 1.65; color: var(--muted); }
 .tr-line-btn {
   margin-top: 6px; padding: 5px 11px; border: 1px solid var(--ink); border-radius: 99px;
   font-size: .78rem; font-weight: 700; color: var(--ink); text-decoration: none; background: transparent;
@@ -5819,7 +5822,7 @@ a.tr-title:hover { text-decoration-color: currentColor; }
   .tr-row { grid-template-columns: 36px 52px 1fr auto; gap: 16px; }
   .tr-row .tr-cover { width: 52px; height: 75px; }
   .tr-body { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
-  .tr-body .tr-title, .tr-body .tr-note { flex-basis: 100%; }
+  .tr-body .tr-title, .tr-body .tr-note, .tr-body .tr-book-note { flex-basis: 100%; }
   .tr-pick-note { flex-basis: 100%; }
 }
 
@@ -5880,3 +5883,29 @@ a.tr-title:hover { text-decoration-color: currentColor; }
 .tr-post a { flex-direction: row; align-items: flex-start; gap: 14px; }
 .tr-post-card { flex: none; width: 72px; height: 90px; object-fit: cover; border-radius: 4px; box-shadow: 0 2px 6px rgba(21, 21, 21, .12); }
 .tr-post-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+
+/* 홈 "이달의 독서 트렌드" 미리보기(2026-12-05) — 이달의 책 카드 아래, 오늘의 한 줄 위.
+   흰 카드 한 장에 순위 세 줄 + 전체 보기 링크. 폭은 오늘의 한 줄·이달의 책과 같은 기둥. */
+.trend-preview { margin-top: 40px; text-align: left; }
+.trend-preview[hidden] { display: none; }
+.trend-preview .home-section-title { margin-bottom: 4px; }
+.trend-preview-sub { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+.trend-preview-list {
+  list-style: none; margin: 0; padding: 4px 16px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.tp-item + .tp-item { border-top: 1px solid var(--line); }
+.tp-link { display: flex; align-items: center; gap: 12px; padding: 10px 0; color: var(--ink); text-decoration: none; }
+.tp-link:hover .tp-title { text-decoration: underline; }
+.tp-rank { width: 1.2em; flex: none; font-family: var(--font-display); font-size: 20px; text-align: center; }
+.tp-cover { width: 40px; height: 58px; flex: none; object-fit: cover; border-radius: 3px; background: var(--line); }
+.tp-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tp-title { font-weight: 700; font-size: 15px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-author { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trend-preview-more {
+  display: inline-block; margin-top: 10px; color: var(--ink); font-size: 14px; font-weight: 700;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+@media (min-width: 641px) {
+  .trend-preview { max-width: 560px; margin-left: auto; margin-right: auto; }
+}

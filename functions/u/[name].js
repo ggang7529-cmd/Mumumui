@@ -66,7 +66,8 @@ export async function onRequestGet(context) {
     '<meta property="og:image:height" content="630">\n' +
     '<meta property="og:type" content="website">\n' +
     '<meta property="og:url" content="https://book-galpi.com">\n' +
-    '<meta name="twitter:card" content="summary_large_image">';
+    '<meta name="twitter:card" content="summary_large_image">\n' +
+    '<meta name="twitter:image" content="https://book-galpi.com/og-image.png?v=2">';
 
   var metaTags =
     '<meta property="og:type" content="profile">\n' +
@@ -89,7 +90,6 @@ export async function onRequestGet(context) {
       '<link rel="canonical" href="' + pageUrl + '">'
     )
     .replace(staticOgBlock, metaTags)
-    .replace('<h1 class="brand-name">책갈피<span class="brand-dot" aria-hidden="true">.</span></h1>', '<p class="brand-name">책갈피<span class="brand-dot" aria-hidden="true">.</span></p>')
     .replace('<section id="profileView" hidden>', '<section id="profileView">')
     .replace('<h2 class="profile-name" id="profileName"></h2>', '<h1 class="profile-name" id="profileName">' + safeName + "</h1>");
 

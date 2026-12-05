@@ -37,7 +37,7 @@ function postShape(p) {
 function itemShape(it) {
   return {
     segment: it.segment, pos: it.pos, rank: it.rank, title: it.title, author: it.author, isbn: it.isbn, count: it.count,
-    prev_rank: it.prev_rank, change_note: it.change_note, book_id: it.book_id || null,
+    prev_rank: it.prev_rank, change_note: it.change_note, note: it.note || null, book_id: it.book_id || null,
     book_title: it.book_title || null, cover: it.book_cover || it.cover || null
   };
 }
@@ -52,6 +52,7 @@ function itemsToJson(post, items) {
     if (it.count !== null) o.count = it.count;
     if (it.prev_rank !== null) o.prev_rank = it.prev_rank === 0 ? "?" : it.prev_rank;
     if (it.change_note) o.change_note = it.change_note;
+    if (it.note) o.note = it.note;
     (segs[it.segment] = segs[it.segment] || []).push(o);
   });
   return JSON.stringify({ month: post.month, source: post.source_note || "", segments: segs }, null, 2);
@@ -206,9 +207,9 @@ export async function onRequestPost(context) {
   ];
   items.forEach(function (it) {
     stmts.push(env.DB.prepare(
-      "INSERT INTO trend_items (post_id, segment, pos, rank, title, author, isbn, count, prev_rank, change_note, book_id, cover) " +
-      "VALUES (?1, ?2, ?12, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)"
-    ).bind(id, it.segment, it.rank, it.title, it.author, it.isbn, it.count, it.prev_rank, it.change_note, it.book_id, it.cover || null, it.pos));
+      "INSERT INTO trend_items (post_id, segment, pos, rank, title, author, isbn, count, prev_rank, change_note, book_id, cover, note) " +
+      "VALUES (?1, ?2, ?12, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?13)"
+    ).bind(id, it.segment, it.rank, it.title, it.author, it.isbn, it.count, it.prev_rank, it.change_note, it.book_id, it.cover || null, it.pos, it.note || null));
   });
   await env.DB.batch(stmts);
   return json({ ok: true, id: id, slug: slug, month: month, summary: summary, items: items.map(itemShape) });

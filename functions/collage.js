@@ -30,7 +30,8 @@ export async function onRequestGet(context) {
     '<meta property="og:image:height" content="630">\n' +
     '<meta property="og:type" content="website">\n' +
     '<meta property="og:url" content="https://book-galpi.com">\n' +
-    '<meta name="twitter:card" content="summary_large_image">';
+    '<meta name="twitter:card" content="summary_large_image">\n' +
+    '<meta name="twitter:image" content="https://book-galpi.com/og-image.png?v=2">';
 
   var metaTags =
     '<meta property="og:type" content="website">\n' +
@@ -40,7 +41,8 @@ export async function onRequestGet(context) {
     '<meta property="og:image:width" content="1200">\n' +
     '<meta property="og:image:height" content="630">\n' +
     '<meta property="og:url" content="' + pageUrl + '">\n' +
-    '<meta name="twitter:card" content="summary_large_image">';
+    '<meta name="twitter:card" content="summary_large_image">\n' +
+    '<meta name="twitter:image" content="https://book-galpi.com/og-image.png?v=2">';
 
   html = html
     .replace("<title>책갈피 - 책 한줄평·후기 모음, 읽은 책 기록</title>", "<title>" + title + "</title>")
@@ -53,7 +55,6 @@ export async function onRequestGet(context) {
       '<link rel="canonical" href="' + pageUrl + '">'
     )
     .replace(staticOgBlock, metaTags)
-    .replace('<h1 class="brand-name">책갈피<span class="brand-dot" aria-hidden="true">.</span></h1>', '<p class="brand-name">책갈피<span class="brand-dot" aria-hidden="true">.</span></p>')
     .replace('<section id="collageView" hidden>', '<section id="collageView">')
     .replace('<h2>내 책장 한 컷</h2>', '<h1 class="collage-title">내 책장 한 컷</h1>');
 

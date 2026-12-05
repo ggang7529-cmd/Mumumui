@@ -73,6 +73,11 @@ export function endNickSession() {
 // 별점도 따라오게. 이어진 게 있으면 점수가 달라졌으니 다시 받는다(토스트 없이).
 export function linkMyRecords(name) {
   if (AUTH_MODE !== "nickname" || !name) return Promise.resolve();
+  // 서버는 이 닉네임의 PIN을 맞춘 기기(X-Nick-Token)만 잇게 해 준다(functions/_lib/nickname.js
+  // resolveNickname). 토큰이 없으면 401만 돌아와 콘솔에 오류가 남아서 부르지 않는다(2026-12-05) —
+  // PIN을 맞추는 순간 서버가 따로 잇고(linkDeviceRecords), 내 책장은 그동안 이 기기 기록으로 보인다.
+  var tok = getNickToken();
+  if (!tok || tok.key !== nicknameKey(name)) return Promise.resolve();
   return api("/api/my-shelf", { method: "POST", body: { name: name } })
     .then(function (res) {
       if (res && res.linked) refreshMyScore();

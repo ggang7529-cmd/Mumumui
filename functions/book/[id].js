@@ -1,3 +1,4 @@
+import { displayTitle } from "../../js/displayTitle.js";
 import { fetchScoreMap } from "../_lib/scores.js";
 import { loadShell, finishPage } from "../_lib/shell.js";
 import { hasLineSql } from "../_lib/lines.js";
@@ -57,6 +58,8 @@ export async function onRequestGet(context) {
     .bind(id)
     .first();
   if (!book) return new Response(finishPage(await loadShell(env, reqUrl, [])), { status: 404, headers: { "Content-Type": "text/html; charset=UTF-8" } });
+  // 화면·title·og·JSON-LD에는 판매용 괄호 문구를 뗀 제목(js/displayTitle.js — DB 원본은 그대로).
+  book.title = displayTitle(book.title);
 
   // 평균 별점은 메타 설명·JSON-LD·화면 세 곳이 함께 쓰므로 여기서 한 번만 구한다.
   var avgRating = book.rating_count > 0 ? Math.round((book.rating_sum / book.rating_count) * 10) / 10 : null;
@@ -102,7 +105,8 @@ export async function onRequestGet(context) {
     '<meta property="og:image:height" content="630">\n' +
     '<meta property="og:type" content="website">\n' +
     '<meta property="og:url" content="https://book-galpi.com">\n' +
-    '<meta name="twitter:card" content="summary_large_image">';
+    '<meta name="twitter:card" content="summary_large_image">\n' +
+    '<meta name="twitter:image" content="https://book-galpi.com/og-image.png?v=2">';
 
   var coverUrl = book.cover ? upscaleCover(book.cover) : null;
 
@@ -295,7 +299,6 @@ export async function onRequestGet(context) {
         (noindex ? '\n<meta name="robots" content="noindex, follow">' : "")
     )
     .replace(staticOgBlock, metaTags)
-    .replace('<h1 class="brand-name">책갈피<span class="brand-dot" aria-hidden="true">.</span></h1>', '<p class="brand-name">책갈피<span class="brand-dot" aria-hidden="true">.</span></p>')
     .replace('<h2 id="detailTitle"></h2>', '<h1 id="detailTitle">' + escapeHtml(book.title) + "</h1>")
     .replace(
       '<p class="detail-author" id="detailAuthor"></p>',
@@ -365,15 +368,15 @@ function bookTrendItemHtml(t) {
 function relatedLinkHtml(b) {
   var cover = b.cover
     ? '<img src="' + escapeHtml(upscaleCover(b.cover)) + '" alt="" loading="lazy">'
-    : '<span class="also-cover-typo">' + escapeHtml(b.title) + "</span>";
+    : '<span class="also-cover-typo">' + escapeHtml(displayTitle(b.title)) + "</span>";
   var tabs = "";
   for (var i = 0; i < Math.min(b.commentCount || 0, 2); i++) {
     tabs += '<span class="bm-tab bm-tab--' + (i + 1) + " bm-" + BOOKMARK_COLORS[(i + 1) % BOOKMARK_COLORS.length] + '" aria-hidden="true"></span>';
   }
   return (
-    '<a class="also-book" href="/book/' + encodeURIComponent(b.id) + '" aria-label="' + escapeHtml(b.title) + '">' +
+    '<a class="also-book" href="/book/' + encodeURIComponent(b.id) + '" aria-label="' + escapeHtml(displayTitle(b.title)) + '">' +
     '<span class="also-cover' + (b.cover ? "" : " also-cover--typo") + '" style="--cover:' + coverFor(b.title) + '">' + cover + tabs + "</span>" +
-    '<span class="also-name">' + escapeHtml(b.title) + "</span></a>"
+    '<span class="also-name">' + escapeHtml(displayTitle(b.title)) + "</span></a>"
   );
 }
 
