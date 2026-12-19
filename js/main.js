@@ -9,7 +9,7 @@ import {
 import {
   renderStars, renderLibrary, renderDetail, renderRateCard, renderMyShelf, renderAuthBox,
   clearSelectedBook, renderBookResults, renderSiteSearch, findBook, renderRandomCard, bookRating, formatDate,
-  toggleNotifDropdown, closeNotifDropdown, renderMoodPicker, renderProfile,
+  toggleNotifDropdown, closeNotifDropdown, markAllNotificationsRead, renderMoodPicker, renderProfile,
   renderRecommend, renderRecommendScan, renderRecommendSteps, renderLevelGuide, renderLevelRanking, buildIcon
 } from "./render.js";
 import { initCollage, openCollage } from "./collage.js";
@@ -141,6 +141,9 @@ export var state = {
   randomSpinning: false,
   // 내가 등록한 책에 남이 새로 남긴 리뷰/답글 중 아직 확인하지 않은 것들 (refreshNotifications 참고).
   notifications: [],
+  // 안 읽은 알림 수(종 뱃지)와, 알림을 눌러 들어온 한 줄·답글 강조 {id, until}(js/render.js isNotifTarget).
+  notifUnread: 0,
+  notifTarget: null,
   // 8초 폴링(refreshComments)이 댓글 목록을 통째로 다시 그리기 때문에, 답글 입력 중이던
   // 내용을 잃지 않도록 열려 있는 답글창의 임시 입력값을 부모 댓글 id별로 기억해둔다.
   openReplies: {},
@@ -324,7 +327,7 @@ function stopLibraryPolling() {
 
 function startLibraryPolling() {
   stopLibraryPolling();
-  state.libraryPollTimer = setInterval(function () { refreshBooks(); refreshNotifications(); }, 20000);
+  state.libraryPollTimer = setInterval(function () { refreshBooks(); }, 20000);
 }
 
 function stopDetailPolling() {
@@ -333,7 +336,7 @@ function stopDetailPolling() {
 
 function startDetailPolling() {
   stopDetailPolling();
-  state.detailPollTimer = setInterval(function () { refreshBooks(); refreshComments(); refreshNotifications(); }, 8000);
+  state.detailPollTimer = setInterval(function () { refreshBooks(); refreshComments(); }, 8000);
 }
 
 export function showView(name) {
@@ -1582,6 +1585,34 @@ $id("notifBtn").addEventListener("click", function (e) {
   e.stopPropagation();
   toggleNotifDropdown();
 });
+$id("notifAllRead").addEventListener("click", function (e) {
+  e.stopPropagation();
+  markAllNotificationsRead();
+});
+
+// 알림을 누르면 그 책으로 가서 그 한 줄(또는 답글)을 화면 가운데로 + 잠깐 강조(2026-12-19).
+// 상세가 받아 그려지기를 기다려야 해서 자리표(#c-<id>)가 생길 때까지 잠깐 기다린다.
+export function openNotifTarget(bookId, commentId) {
+  state.notifTarget = commentId ? { id: String(commentId), until: Date.now() + 4000 } : null;
+  if (!(state.view === "detail" && state.currentId === bookId)) openDetail(bookId);
+  else if (commentId) refreshComments();
+  if (!commentId) return;
+  var tries = 0;
+  (function find() {
+    var el = $id("c-" + commentId);
+    if (el) {
+      el.classList.add("is-notif-target");
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
+    if (++tries < 40) setTimeout(find, 150);
+  })();
+}
+
+// 알림은 페이지를 열 때 + 60초마다(예전엔 8초·20초 갱신에 같이 묶여 있었음). 탭이 가려져 있으면 건너뛴다.
+setInterval(function () {
+  if (document.visibilityState === "visible") refreshNotifications();
+}, 60000);
 document.addEventListener("click", function (e) {
   var $dd = $id("notifDropdown");
   if ($dd && !$dd.hidden && !$dd.contains(e.target) && e.target.id !== "notifBtn") closeNotifDropdown();

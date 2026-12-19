@@ -198,10 +198,13 @@
         <div class="notif-box">
           <button class="notif-bell icon-btn" id="notifBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="알림">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bell"></use></svg>
-            <span class="notif-dot" id="notifBadge" hidden></span>
+            <span class="notif-count" id="notifBadge" hidden></span>
           </button>
           <div class="notif-dropdown" id="notifDropdown" hidden>
-            <p class="notif-title">알림</p>
+            <div class="notif-head">
+              <p class="notif-title">알림</p>
+              <button type="button" class="notif-allread" id="notifAllRead" hidden>모두 읽음</button>
+            </div>
             <p class="notif-empty" id="notifEmpty">새 알림이 없어요.</p>
             <ul class="notif-list" id="notifList"></ul>
           </div>

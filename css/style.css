@@ -5909,3 +5909,29 @@ a.tr-title:hover { text-decoration-color: currentColor; }
 @media (min-width: 641px) {
   .trend-preview { max-width: 560px; margin-left: auto; margin-right: auto; }
 }
+
+/* 사이트 안 알림(2026-12-19): 종 위 안 읽은 개수, 목록 머리의 "모두 읽음", 안 읽은 줄 굵게,
+   알림으로 들어온 한 줄·답글 잠깐 강조. */
+.notif-count {
+  position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 99px; background: var(--tomato); color: #151515; border: 2px solid var(--paper);
+  font-size: 11px; font-weight: 700; line-height: 14px; text-align: center; box-sizing: border-box;
+}
+.notif-count[hidden] { display: none; }
+.notif-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.notif-head .notif-title { flex: 1; }
+.notif-allread {
+  padding: 2px 0 8px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.notif-allread:hover { color: var(--ink); }
+.notif-allread[hidden] { display: none; }
+.notif-list { max-height: min(60vh, 420px); overflow-y: auto; }
+.notif-item { flex-wrap: wrap; align-items: flex-start; text-align: left; color: var(--muted); }
+.notif-item .notif-text { flex: 1; min-width: 0; }
+.notif-item .notif-time { flex-basis: 100%; padding-left: 20px; font-size: 11px; color: var(--muted); }
+.notif-item.is-unread { color: var(--ink); font-weight: 700; }
+.notif-item:not(.is-unread)::before { opacity: .35; }
+.is-notif-target { outline: 3px solid var(--butter); outline-offset: 3px; animation: notif-target 4s ease-out both; }
+@keyframes notif-target { 0%, 70% { outline-color: var(--butter); } 100% { outline-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .is-notif-target { animation: none; } }

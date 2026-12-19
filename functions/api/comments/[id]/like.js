@@ -1,6 +1,8 @@
 import { getAnonUid } from "../../../_lib/identity.js";
 import { json } from "../../../_lib/db.js";
 import { checkRateLimit } from "../../../_lib/rateLimit.js";
+import { sessionKey } from "../../../_lib/nickname.js";
+import { ensureNotify } from "../../../_lib/notify.js";
 
 export async function onRequestPost(context) {
   var env = context.env;
@@ -21,7 +23,16 @@ export async function onRequestPost(context) {
   if (existing) {
     await env.DB.prepare("DELETE FROM comment_likes WHERE comment_id = ?1 AND user_id = ?2").bind(id, uid).run();
   } else {
-    await env.DB.prepare("INSERT INTO comment_likes (comment_id, user_id) VALUES (?1, ?2)").bind(id, uid).run();
+    // 알림용(2026-12-19): 누른 시각과, PIN을 맞춘 기기면 그 닉네임("OO님 외 2명이 공감했어요").
+    await ensureNotify(env);
+    var likerName = null;
+    var nk = await sessionKey(env, context.request);
+    if (nk) {
+      var nrow = await env.DB.prepare("SELECT nickname FROM nicknames WHERE nickname_key = ?1").bind(nk).first().catch(function () { return null; });
+      likerName = nrow ? nrow.nickname : null;
+    }
+    await env.DB.prepare("INSERT INTO comment_likes (comment_id, user_id, created_at, liker_name) VALUES (?1, ?2, ?3, ?4)")
+      .bind(id, uid, Date.now(), likerName).run();
   }
 
   var count = await env.DB.prepare("SELECT COUNT(*) AS n FROM comment_likes WHERE comment_id = ?1").bind(id).first();

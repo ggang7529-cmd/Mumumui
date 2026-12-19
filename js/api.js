@@ -12,7 +12,6 @@ export function googleConfigured() {
 var ANON_ID_KEY = "chaekgalpi_anon_id";
 var NICKNAME_KEY = "chaekgalpi_nickname";
 var ADMIN_KEY_STORAGE = "chaekgalpi_admin_key";
-var NOTIF_SEEN_KEY = "chaekgalpi_notif_seen";
 var LAST_LEVEL_KEY = "chaekgalpi_last_level";
 // 닉네임 PIN을 맞춘 기기의 토큰 { key, name, token }(js/nickAuth.js, functions/api/nickname/pin.js).
 // 모든 요청에 X-Nick-Token으로 실어, 서버가 이 기기가 그 닉네임으로 써도 되는지 안다.
@@ -119,14 +118,6 @@ export function verifyAdminKey(key) {
 
 // 책별로 "마지막으로 확인한 활동 시각(updated_at)"을 기억해서, 그 이후에 갱신된 책만
 // 안 읽은 알림으로 취급한다. 계정이 없으니 이것도 로컬스토리지에만 저장된다.
-export function getNotifSeenMap() {
-  try { return JSON.parse(localStorage.getItem(NOTIF_SEEN_KEY) || "{}"); } catch (e) { return {}; }
-}
-
-export function saveNotifSeenMap(map) {
-  try { localStorage.setItem(NOTIF_SEEN_KEY, JSON.stringify(map)); } catch (e) {}
-}
-
 export function normalizeBook(row) {
   return {
     id: row.id, title: row.title, author: row.author, cover: row.cover, isbn: row.isbn, contents: row.contents || "",
@@ -316,31 +307,26 @@ export function refreshMyScore(gainedPoints) {
   }).catch(function () {});
 }
 
+// 사이트 안 알림(2026-12-19, functions/_lib/notify.js). 무엇이 알림이고 무엇을 읽었는지는 서버가 정한다
+// (예전엔 localStorage chaekgalpi_notif_seen에 항목별 기준값을 두어 기기마다 달랐음). 페이지를 열 때와
+// 60초마다 부른다(js/main.js startNotifPolling) — 8초·20초 갱신에서는 뺐다.
 export function refreshNotifications() {
-  var uid = myUid();
-  if (!uid) { state.notifications = []; renderNotifBadge(); return Promise.resolve(); }
-
+  if (!myUid() && !getNickToken()) {
+    state.notifications = []; state.notifUnread = 0; renderNotifBadge(); return Promise.resolve();
+  }
   return api("/api/notifications").then(function (data) {
-    var seen = getNotifSeenMap();
-    var changed = false;
-
-    // 항목마다 metric의 의미가 다르다(새 리뷰/답글은 시각, 좋아요는 개수) — 여기서는
-    // "이전에 본 값보다 커졌는지"만 보면 되므로 종류를 몰라도 똑같이 비교할 수 있다.
-    var unread = (data.notifications || []).filter(function (n) {
-      if (seen[n.key] === undefined) {
-        // 이 기능이 배포되기 전부터 있던 활동까지 한꺼번에 알림으로 뜨지 않도록,
-        // 처음 보는 항목은 지금 값을 기준선으로 저장만 해두고 알림으로는 띄우지 않는다.
-        seen[n.key] = n.metric;
-        changed = true;
-        return false;
-      }
-      return n.metric > seen[n.key];
-    });
-
-    if (changed) saveNotifSeenMap(seen);
-    state.notifications = unread;
+    state.notifications = data.notifications || [];
+    state.notifUnread = data.unread || 0;
     renderNotifBadge();
   }).catch(function () {});
+}
+
+export function markNotifRead(key) {
+  return api("/api/notifications/read", { method: "POST", body: { key: key } }).catch(function () {});
+}
+
+export function markAllNotifRead() {
+  return api("/api/notifications/read", { method: "POST", body: { all: true } }).catch(function () {});
 }
 
 export function renderGoogleButtons() {

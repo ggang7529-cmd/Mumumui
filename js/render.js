@@ -1,7 +1,7 @@
 import { trendPreviewSub, trendPreviewItemsHtml } from "./trendPreview.js";
 import { displayTitle } from "./displayTitle.js";
 import { $id, mount, unmount } from "./mount.js";
-import { state, dom, AUTH_MODE, openDetail, showView, rateBook, openMyShelf, startBookRegistration, closeSearchSheet, openProfile, openLevelGuide, openLevelRanking, closeLevelGuide, NICK_PROMPT_KEY, isBomBook, deleteBookOfMonth, shareSetCard, shareLineFor } from "./main.js";
+import { state, dom, AUTH_MODE, openDetail, showView, rateBook, openMyShelf, startBookRegistration, closeSearchSheet, openProfile, openLevelGuide, openLevelRanking, closeLevelGuide, NICK_PROMPT_KEY, isBomBook, deleteBookOfMonth, shareSetCard, shareLineFor, openNotifTarget } from "./main.js";
 import { withNickname } from "./nickAuth.js";
 import { PICKABLE_MOOD_TAGS, findMoodTag } from "./moodTags.js";
 import { bookmarkColorOf, BOOKMARK_COLORS, BOOKMARK_COLOR_LABELS } from "./bookmarkColor.js";
@@ -13,7 +13,7 @@ import { groupEditions } from "./bookIdentity.js";
 import { MIN_RATINGS_FOR_RECOMMEND } from "./recommendRules.js";
 import {
   googleConfigured, myUid, api, refreshBooks, refreshComments, refreshFeatured, refreshMyScore, getSavedNickname, saveNickname,
-  renderGoogleButtons, isAdminMode, getAdminKey, getNotifSeenMap, saveNotifSeenMap, normalizeBook
+  renderGoogleButtons, isAdminMode, getAdminKey, normalizeBook, markNotifRead, markAllNotifRead
 } from "./api.js";
 import { LEVELS, SCORE_RULES, getLevel, levelProgress, formatNicknameShort, formatNicknameFull } from "./levels.js";
 
@@ -1876,6 +1876,8 @@ export function renderDetail() {
       var item = document.createElement("li");
       var bm = bookmarkColorOf(c.id, c.color);
       item.className = "bookmark-card bm-" + bm;
+      item.id = "c-" + c.id;
+      if (isNotifTarget(c.id)) item.classList.add("is-notif-target");
       var moodBadge = buildMoodBadge(c.mood);
       var textSpan = document.createElement("span");
       textSpan.className = "c-text";
@@ -2056,6 +2058,8 @@ export function renderDetail() {
       repliesList.className = "c-replies";
       (repliesByParent[c.id] || []).forEach(function (r) {
         var rItem = document.createElement("li");
+        rItem.id = "c-" + r.id;
+        if (isNotifTarget(r.id)) rItem.classList.add("is-notif-target");
 
         var rAuthor = buildAuthorChip(r.authorName, r.authorScore, "c-reply-author", bookmarkColorOf(r.id, r.color));
 
@@ -2309,42 +2313,71 @@ export function renderRandomCard(b) {
 // 알림: 내가 등록한 책에 남이 새로 남긴 리뷰/답글 + 내 리뷰(또는 답글)에 남이 새로 남긴
 // 답글·좋아요. api.js의 refreshNotifications가 state.notifications를 채우고 이 함수를
 // 부르면, 배지 점과(열려 있다면) 드롭다운 목록을 함께 갱신한다.
+// 헤더 종: 안 읽은 개수(9개 넘으면 "9+"). 목록은 최근 30일 최신순(functions/_lib/notify.js), 읽은 것도 흐리게 남긴다.
 export function renderNotifBadge() {
+  var n = state.notifUnread || 0;
   var $badge = $id("notifBadge");
-  if ($badge) $badge.hidden = state.notifications.length === 0;
+  if ($badge) {
+    $badge.hidden = n === 0;
+    $badge.textContent = n > 9 ? "9+" : String(n);
+  }
+  var $btn = $id("notifBtn");
+  if ($btn) $btn.setAttribute("aria-label", n ? "알림, 안 읽은 알림 " + n + "개" : "알림");
   renderNotifDropdown();
+}
+
+function timeAgo(ms) {
+  var s = Math.max(0, (Date.now() - ms) / 1000);
+  if (s < 60) return "방금";
+  if (s < 3600) return Math.floor(s / 60) + "분 전";
+  if (s < 86400) return Math.floor(s / 3600) + "시간 전";
+  return Math.floor(s / 86400) + "일 전";
 }
 
 export function renderNotifDropdown() {
   var $list = $id("notifList");
   var $empty = $id("notifEmpty");
   if (!$list || !$empty) return;
+  var list = state.notifications || [];
 
   $list.innerHTML = "";
-  $empty.hidden = state.notifications.length > 0;
+  $empty.hidden = list.length > 0;
+  var $all = $id("notifAllRead");
+  if ($all) $all.hidden = !(state.notifUnread > 0);
 
-  state.notifications.forEach(function (n) {
+  list.forEach(function (n) {
     var li = document.createElement("li");
     var btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "notif-item";
-    btn.textContent = n.text;
+    btn.className = "notif-item" + (n.unread ? " is-unread" : "");
+    var text = document.createElement("span");
+    text.className = "notif-text";
+    text.textContent = n.text;
+    var time = document.createElement("span");
+    time.className = "notif-time";
+    time.textContent = timeAgo(n.at) + (n.unread ? " · 안 읽음" : "");
+    btn.append(text, time);
     btn.addEventListener("click", function () {
-      markNotificationRead(n.key, n.metric);
+      gtag("event", "click_notification", { type: n.type, book_id: n.bookId });
+      if (n.unread) {
+        n.unread = false;
+        state.notifUnread = Math.max(0, (state.notifUnread || 0) - 1);
+        markNotifRead(n.key);
+      }
+      renderNotifBadge();
       closeNotifDropdown();
-      openDetail(n.bookId);
+      openNotifTarget(n.bookId, n.commentId);
     });
     li.appendChild(btn);
     $list.appendChild(li);
   });
 }
 
-function markNotificationRead(key, metric) {
-  var seen = getNotifSeenMap();
-  seen[key] = metric;
-  saveNotifSeenMap(seen);
-  state.notifications = state.notifications.filter(function (n) { return n.key !== key; });
+export function markAllNotificationsRead() {
+  (state.notifications || []).forEach(function (n) { n.unread = false; });
+  state.notifUnread = 0;
   renderNotifBadge();
+  markAllNotifRead();
 }
 
 export function openNotifDropdown() {
@@ -2352,6 +2385,7 @@ export function openNotifDropdown() {
   var $btn = $id("notifBtn");
   if (!$dd) return;
   renderNotifDropdown();
+  gtag("event", "open_notification", { unread: state.notifUnread || 0 });
   $dd.hidden = false;
   if ($btn) $btn.setAttribute("aria-expanded", "true");
 }
@@ -2700,4 +2734,11 @@ export function renderTrendPreview() {
     sec.dataset.filled = "1";
     sec.hidden = false;
   }).catch(function () {}).then(function () { trendPreviewLoading = false; });
+}
+
+
+// 알림으로 들어온 한 줄·답글 강조(js/main.js openNotifTarget). 8초 폴링이 목록을 다시 그려도 몇 초는 남게 state로 둔다.
+function isNotifTarget(id) {
+  var h = state.notifTarget;
+  return !!(h && h.id === String(id) && Date.now() < h.until);
 }
