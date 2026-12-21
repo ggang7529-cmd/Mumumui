@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<!-- 없는 주소(2026-12-21). Cloudflare Pages는 맞는 파일·함수가 없는 주소에 이 파일을 404로 내보낸다 —
+     예전엔 이 파일이 없어 index.html 틀이 200으로 나가(빈 화면·홈 canonical) 검색엔진에 "가짜 정상 페이지"로
+     잡혔다. 트렌드·프로필 등 함수의 404도 이 화면을 쓴다(functions/_lib/notFound.js). -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>페이지를 찾을 수 없어요 | 책갈피</title>
+<script>
+  try { if (localStorage.getItem("chaekgalpi_theme") === "dark") document.documentElement.setAttribute("data-theme", "dark"); } catch (e) {}
+</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-8RHWXWZ59J"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-8RHWXWZ59J');</script>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta name="theme-color" content="#ECECE6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="/css/style.css">
+<style>
+  .nf { max-width: 520px; margin: 56px auto 80px; text-align: center; }
+  .nf-mark { display: inline-flex; gap: 6px; margin-bottom: 22px; }
+  .nf-mark span { width: 26px; height: 64px; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); }
+  .nf h1 { margin: 0 0 12px; font-family: var(--font-display); font-weight: 400; font-size: 30px; line-height: 1.25; }
+  .nf p { margin: 0 0 28px; color: var(--muted); line-height: 1.7; word-break: keep-all; }
+  .nf-actions { display: flex; flex-direction: column; gap: 10px; align-items: stretch; max-width: 320px; margin: 0 auto; }
+  .nf-actions a { display: block; padding: 14px 18px; border-radius: var(--radius-lg); text-decoration: none; font-weight: 700; }
+  .nf-home { background: var(--ink); color: var(--paper); }
+  .nf-trends { border: 2px solid var(--ink); color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="sticky-header">
+    <header class="site-header">
+      <a class="brand" href="/">
+        <span class="logo-symbol" aria-hidden="true"><span class="logo-bar logo-bar--front"></span><span class="logo-bar logo-bar--back"></span></span>
+        <span class="brand-name">책갈피<span class="brand-dot" aria-hidden="true">.</span></span>
+      </a>
+    </header>
+  </div>
+  <main class="nf">
+    <div class="nf-mark" aria-hidden="true">
+      <span style="background: var(--cobalt)"></span><span style="background: var(--tomato)"></span><span style="background: var(--mint)"></span>
+    </div>
+    <h1>찾는 페이지가 없어요</h1>
+    <p>주소가 바뀌었거나 지워진 페이지예요.<br>모두의 책장에서 다른 책을 둘러보세요.</p>
+    <div class="nf-actions">
+      <a class="nf-home" href="/">책갈피 홈으로</a>
+      <a class="nf-trends" href="/trends">연령별 책 추천 보기</a>
+    </div>
+  </main>
+</div>
+</body>
+</html>

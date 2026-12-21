@@ -2,6 +2,7 @@ import { escapeHtml } from "../_lib/html.js";
 import { hasLineSql } from "../_lib/lines.js";
 import { canonicalOrigin } from "../_lib/origin.js";
 import { loadShell, finishPage } from "../_lib/shell.js";
+import { notFoundPage } from "../_lib/notFound.js";
 
 // /u/:닉네임 — 프로필 화면의 고유 주소.
 //
@@ -32,7 +33,21 @@ export async function onRequestGet(context) {
 
   // 이 페이지에는 프로필 화면 조각만 끼운다(홈 인트로·책장·시트는 없음 — js/views.js).
   var html = await loadShell(env, reqUrl, ["profile"]);
-  if (!name) return new Response(finishPage(html), { status: 404, headers: { "Content-Type": "text/html; charset=UTF-8" } });
+  if (!name) return notFoundPage(context);
+
+  // 기록(한 줄·별점·등록한 책·읽고 싶어요)이 하나도 없는 닉네임은 없는 페이지(2026-12-21) — 예전엔 아무 이름이나
+  // "OO님의 책갈피"로 200이 나가 검색엔진에 빈 프로필이 쌓일 수 있었다. 이름은 대소문자·앞뒤 공백 무시.
+  try {
+    var key = name.trim().toLowerCase();
+    var seen = await env.DB.prepare(
+      "SELECT 1 AS ok FROM comments WHERE lower(trim(author_name)) = ?1 " +
+      "UNION ALL SELECT 1 FROM books WHERE lower(trim(owner_name)) = ?1 LIMIT 1"
+    ).bind(key).first();
+    var seenWant = seen ? null : await env.DB.prepare("SELECT 1 AS ok FROM wants WHERE lower(trim(nickname)) = ?1 LIMIT 1").bind(key).first().catch(function () { return null; });
+    if (!seen && !seenWant) return notFoundPage(context);
+  } catch (e) {
+    // 확인하지 못하면 예전처럼 그린다.
+  }
 
   // 요약 숫자만 가볍게 세서 미리보기 문구에 넣는다. 실패해도 페이지는 그대로 나가야 하므로
   // 통째로 감싼다 — 링크 미리보기 문구는 있으면 좋은 것이지 없으면 안 되는 게 아니다.

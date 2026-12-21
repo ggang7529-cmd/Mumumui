@@ -1,6 +1,7 @@
 import { displayTitle } from "../../js/displayTitle.js";
 import { fetchScoreMap } from "../_lib/scores.js";
 import { loadShell, finishPage } from "../_lib/shell.js";
+import { notFoundPage } from "../_lib/notFound.js";
 import { hasLineSql } from "../_lib/lines.js";
 import { getLevel, formatNicknameShort } from "../_lib/levels.js";
 import { findMoodTag } from "../../js/moodTags.js";
@@ -57,7 +58,7 @@ export async function onRequestGet(context) {
   )
     .bind(id)
     .first();
-  if (!book) return new Response(finishPage(await loadShell(env, reqUrl, [])), { status: 404, headers: { "Content-Type": "text/html; charset=UTF-8" } });
+  if (!book) return notFoundPage(context);
   // 화면·title·og·JSON-LD에는 판매용 괄호 문구를 뗀 제목(js/displayTitle.js — DB 원본은 그대로).
   book.title = displayTitle(book.title);
 

@@ -1,3 +1,4 @@
+import { notFoundPage } from "../_lib/notFound.js";
 import { escapeHtml } from "../_lib/html.js";
 import { canonicalOrigin } from "../_lib/origin.js";
 import { ogTrendPath } from "../_lib/ogCover.js";
@@ -11,8 +12,10 @@ var LOAN_SEGMENTS = ["f20", "m20", "f30", "m30", "f40", "m40"];
 var LIST_LIMIT = 10;
 var YES24_LIMIT = 5;
 
+// 없는 주소는 사이트 모양의 404 페이지로(functions/_lib/notFound.js).
+var currentContext = null;
 function notFound() {
-  return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=UTF-8" } });
+  return notFoundPage(currentContext);
 }
 
 function paragraphs(text) {
@@ -341,6 +344,7 @@ async function fixedPage(context, slug) {
 }
 
 export async function onRequestGet(context) {
+  currentContext = context;
   var slug = String(context.params.slug || "");
   // 옛 주소 /trends/2026-11(한 달에 글 하나이던 때) → 그 달에 처음 올린 글로 영구 이동.
   if (validMonth(slug)) {
