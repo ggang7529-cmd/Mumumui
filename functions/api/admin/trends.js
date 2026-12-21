@@ -1,7 +1,8 @@
+import { purgeEdge } from "../../_lib/edgeCache.js";
 import { json, newId } from "../../_lib/db.js";
 import { bookKey } from "../../../js/bookIdentity.js";
 import { checkRateLimit } from "../../_lib/rateLimit.js";
-import { ensureTrends, parseTrendJson, matchBooks, fillCovers, validMonth, validSlug, autoSlug, SEGMENTS, SEGMENT_LABELS, makePreviewToken } from "../../_lib/trends.js";
+import { ensureTrends, parseTrendJson, matchBooks, fillCovers, validMonth, validSlug, autoSlug, SEGMENTS, SEGMENT_LABELS, makePreviewToken, FIXED_PAGES } from "../../_lib/trends.js";
 
 // 관리자: 독서 트렌드 글 쓰기(2026-11-30). X-Admin-Key 필요. 화면은 /admin/trends.
 // 글의 열쇠는 주소 slug(2026-11-30s 등) — 한 달에 글이 여럿일 수 있다(2026-11-30 사용자 결정).
@@ -220,6 +221,8 @@ export async function onRequestPost(context) {
     ).bind(id, it.segment, it.rank, it.title, it.author, it.isbn, it.count, it.prev_rank, it.change_note, it.book_id, it.cover || null, it.pos, it.note || null));
   });
   await env.DB.batch(stmts);
+  // 엣지 사본을 바로 지워 고친 내용이 곧장 보이게(functions/_lib/edgeCache.js).
+  await purgeEdge(context, ["/trends/" + slug].concat(["/", "/trends", "/api/trends/preview", "/sitemap.xml"].concat(Object.keys(FIXED_PAGES).map(function (k) { return "/trends/" + k; }))));
   return json({ ok: true, id: id, slug: slug, month: month, summary: summary, items: items.map(itemShape) });
 }
 
@@ -242,6 +245,7 @@ export async function onRequestPatch(context) {
   var res = await env.DB.prepare("UPDATE trend_posts SET card_image_url = ?1, updated_at = ?2 WHERE slug = ?3")
     .bind(url || null, Date.now(), slug).run();
   if (!res.meta || !res.meta.changes) return json({ error: "그 글이 없어요. 먼저 저장해주세요." }, { status: 404 });
+  await purgeEdge(context, ["/trends/" + slug, "/trends"].concat(Object.keys(FIXED_PAGES).map(function (k) { return "/trends/" + k; })));
   return json({ ok: true, cardImageUrl: url || null });
 }
 
@@ -256,5 +260,6 @@ export async function onRequestDelete(context) {
     env.DB.prepare("DELETE FROM trend_items WHERE post_id = ?1").bind(post.id),
     env.DB.prepare("DELETE FROM trend_posts WHERE id = ?1").bind(post.id)
   ]);
+  await purgeEdge(context, ["/trends/" + slug].concat(["/", "/trends", "/api/trends/preview", "/sitemap.xml"].concat(Object.keys(FIXED_PAGES).map(function (k) { return "/trends/" + k; }))));
   return json({ ok: true });
 }

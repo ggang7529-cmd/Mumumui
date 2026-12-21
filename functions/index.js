@@ -1,3 +1,4 @@
+import { edgeCached } from "./_lib/edgeCache.js";
 import { displayTitle } from "../js/displayTitle.js";
 import { loadHomeTrendPreview } from "./_lib/trends.js";
 import { trendPreviewSub, trendPreviewItemsHtml } from "../js/trendPreview.js";
@@ -39,7 +40,7 @@ function renderShelfHtml(books) {
   return '<div class="shelf" id="shelfGrid">' + cards + "</div>";
 }
 
-export async function onRequestGet(context) {
+async function render(context) {
   var env = context.env;
   var reqUrl = new URL(context.request.url);
 
@@ -78,4 +79,9 @@ export async function onRequestGet(context) {
   } catch (e) {}
 
   return new Response(finishPage(html), { headers: { "Content-Type": "text/html; charset=UTF-8" } });
+}
+
+// 홈(모두의 책장·트렌드 미리보기) — 엣지에 60초 보관(functions/_lib/edgeCache.js).
+export function onRequestGet(context) {
+  return edgeCached(context, { ttl: 60 }, function () { return render(context); });
 }

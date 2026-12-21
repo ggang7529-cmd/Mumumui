@@ -1,3 +1,4 @@
+import { edgeCached } from "./_lib/edgeCache.js";
 import { canonicalOrigin } from "./_lib/origin.js";
 import { hasLineSql } from "./_lib/lines.js";
 import { listPublishedPosts, FIXED_PAGES, loadSegmentLastmod } from "./_lib/trends.js";
@@ -122,5 +123,8 @@ async function handle(context) {
   });
 }
 
-export const onRequestGet = handle;
+// 엣지에 10분 보관(functions/_lib/edgeCache.js) — 크롤러가 몰려도 매번 D1을 읽지 않게.
+export function onRequestGet(context) {
+  return edgeCached(context, { ttl: 600 }, function () { return handle(context); });
+}
 export const onRequestHead = handle;

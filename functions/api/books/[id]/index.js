@@ -1,3 +1,4 @@
+import { purgeEdge } from "../../../_lib/edgeCache.js";
 import { json } from "../../../_lib/db.js";
 import { checkRateLimit } from "../../../_lib/rateLimit.js";
 import { deleteWantsForBook } from "../../../_lib/wants.js";
@@ -23,6 +24,7 @@ export async function onRequestDelete(context) {
     env.DB.prepare("DELETE FROM books WHERE id = ?1").bind(id)
   ]);
   await deleteWantsForBook(env, id);
+  await purgeEdge(context, ["/book/" + id, "/", "/sitemap.xml"]);
 
   return json({ ok: true });
 }

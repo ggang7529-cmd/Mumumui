@@ -1,3 +1,4 @@
+import { purgeEdge } from "../../_lib/edgeCache.js";
 import { json } from "../../_lib/db.js";
 import { checkRateLimit } from "../../_lib/rateLimit.js";
 import { getHomeTrendSegment, setHomeTrendSegment, listPublishedPosts } from "../../_lib/trends.js";
@@ -38,5 +39,6 @@ export async function onRequestPost(context) {
   var seg = String(body.segment || "");
   if (!isRankList(seg)) return json({ error: "대출이나 예스24 연령·성별 구간만 고를 수 있어요." }, { status: 400 });
   await setHomeTrendSegment(context.env, seg);
+  await purgeEdge(context, ["/", "/api/trends/preview"]);
   return json({ ok: true, segment: seg });
 }

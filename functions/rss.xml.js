@@ -1,3 +1,4 @@
+import { edgeCached } from "./_lib/edgeCache.js";
 import { displayTitle } from "../js/displayTitle.js";
 import { canonicalOrigin } from "./_lib/origin.js";
 function escapeXml(s) {
@@ -70,5 +71,8 @@ async function handle(context) {
   });
 }
 
-export const onRequestGet = handle;
+// 엣지에 10분 보관(functions/_lib/edgeCache.js) — 크롤러가 몰려도 매번 D1을 읽지 않게.
+export function onRequestGet(context) {
+  return edgeCached(context, { ttl: 600 }, function () { return handle(context); });
+}
 export const onRequestHead = handle;

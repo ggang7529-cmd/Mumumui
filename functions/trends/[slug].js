@@ -1,3 +1,4 @@
+import { edgeCached } from "../_lib/edgeCache.js";
 import { notFoundPage } from "../_lib/notFound.js";
 import { escapeHtml } from "../_lib/html.js";
 import { canonicalOrigin } from "../_lib/origin.js";
@@ -343,7 +344,7 @@ async function fixedPage(context, slug) {
   }), { headers: { "Content-Type": "text/html; charset=UTF-8", "Cache-Control": "public, max-age=300" } });
 }
 
-export async function onRequestGet(context) {
+async function render(context) {
   currentContext = context;
   var slug = String(context.params.slug || "");
   // 옛 주소 /trends/2026-11(한 달에 글 하나이던 때) → 그 달에 처음 올린 글로 영구 이동.
@@ -357,4 +358,9 @@ export async function onRequestGet(context) {
   if (validSlug(slug)) return monthlyPage(context, slug);
   if (Object.prototype.hasOwnProperty.call(FIXED_PAGES, slug)) return fixedPage(context, slug);
   return notFound();
+}
+
+// 트렌드 월별·고정 페이지(비공개 미리보기 열쇠는 캐시 안 함) — 엣지에 300초 보관(functions/_lib/edgeCache.js).
+export function onRequestGet(context) {
+  return edgeCached(context, { ttl: 300, bypass: function (u) { return u.searchParams.has("preview"); } }, function () { return render(context); });
 }

@@ -1,3 +1,4 @@
+import { edgeCached } from "../_lib/edgeCache.js";
 import { escapeHtml } from "../_lib/html.js";
 import { hasLineSql } from "../_lib/lines.js";
 import { canonicalOrigin } from "../_lib/origin.js";
@@ -26,7 +27,7 @@ function nicknameParam(raw) {
   return value.trim().slice(0, 10);
 }
 
-export async function onRequestGet(context) {
+async function render(context) {
   var env = context.env;
   var reqUrl = new URL(context.request.url);
   var name = nicknameParam(context.params.name);
@@ -109,4 +110,9 @@ export async function onRequestGet(context) {
     .replace('<h2 class="profile-name" id="profileName"></h2>', '<h1 class="profile-name" id="profileName">' + safeName + "</h1>");
 
   return new Response(finishPage(html), { headers: { "Content-Type": "text/html; charset=UTF-8" } });
+}
+
+// 공개 프로필 — 엣지에 60초 보관(functions/_lib/edgeCache.js).
+export function onRequestGet(context) {
+  return edgeCached(context, { ttl: 60 }, function () { return render(context); });
 }

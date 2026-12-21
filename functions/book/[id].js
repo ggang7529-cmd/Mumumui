@@ -1,3 +1,4 @@
+import { edgeCached } from "../_lib/edgeCache.js";
 import { displayTitle } from "../../js/displayTitle.js";
 import { fetchScoreMap } from "../_lib/scores.js";
 import { loadShell, finishPage } from "../_lib/shell.js";
@@ -44,7 +45,7 @@ function jsonLdScript(obj) {
   return '<script type="application/ld+json">' + JSON.stringify(obj).replace(/</g, "\\u003c") + "</script>\n";
 }
 
-export async function onRequestGet(context) {
+async function render(context) {
   var env = context.env;
   var id = context.params.id;
   var reqUrl = new URL(context.request.url);
@@ -387,4 +388,9 @@ function buildSummaryHtml(tags, dist) {
   if (tags) html += '<p class="ds-row"><span class="ds-label">남긴 태그</span><span class="ds-value">' + escapeHtml(tags) + "</span></p>";
   if (dist) html += '<p class="ds-row"><span class="ds-label">별점 분포</span><span class="ds-value">' + escapeHtml(dist) + "</span></p>";
   return html;
+}
+
+// 책 페이지 — 엣지에 60초 보관(functions/_lib/edgeCache.js).
+export function onRequestGet(context) {
+  return edgeCached(context, { ttl: 60 }, function () { return render(context); });
 }

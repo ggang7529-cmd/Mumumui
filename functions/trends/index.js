@@ -1,3 +1,4 @@
+import { edgeCached } from "../_lib/edgeCache.js";
 import { escapeHtml } from "../_lib/html.js";
 import { canonicalOrigin } from "../_lib/origin.js";
 import { listPublishedPosts, FIXED_PAGES, loadSegmentLastmod } from "../_lib/trends.js";
@@ -5,7 +6,7 @@ import { trendsLayout, monthLabel } from "../_lib/trendsPage.js";
 import { ogTrendPath } from "../_lib/ogCover.js";
 
 // /trends — 독서 트렌드 목록(2026-11-30, 4단계): 고정 페이지 4개 바로가기 + 월별 글(최신순).
-export async function onRequestGet(context) {
+async function render(context) {
   var origin = canonicalOrigin(context.request);
   var canonical = origin + "/trends";
   var posts = [];
@@ -77,4 +78,9 @@ export async function onRequestGet(context) {
     robots: posts.length ? "" : "noindex, follow",
     body: body
   }), { headers: { "Content-Type": "text/html; charset=UTF-8", "Cache-Control": "public, max-age=300" } });
+}
+
+// 트렌드 목록 — 엣지에 300초 보관(functions/_lib/edgeCache.js).
+export function onRequestGet(context) {
+  return edgeCached(context, { ttl: 300 }, function () { return render(context); });
 }
