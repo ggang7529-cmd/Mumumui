@@ -333,7 +333,6 @@ export var VIEWS = {
   <div class="panel">
     <!-- 제목 문자열은 functions/collage.js가 그대로 찾아 <h1>로 바꾼다 — 고치면 같이 고칠 것. -->
     <h2>내 책장 한 컷</h2>
-    <p class="collage-lead">읽은 책을 모아 인스타·스레드용 이미지로</p>
 
     <div class="collage-layout">
       <div class="collage-controls">
