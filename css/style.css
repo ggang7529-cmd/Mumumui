@@ -4877,6 +4877,81 @@
 
   .my-period-select:disabled { opacity: 0.5; cursor: default; }
 
+  /* 기간 요약 카드: 흰 카드 + 먹색 테두리(닉네임 안내 칸과 같은 틀). 숫자 둘 + 태그, 아래 가장 높게 준 책. */
+  .my-summary {
+    margin: 0 0 1.4rem;
+    padding: 16px 18px;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .my-summary[hidden] { display: none; }
+  .my-summary-label { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+
+  .my-summary-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 12px;
+  }
+
+  .my-stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .my-stat--tags { grid-column: 1 / -1; }
+
+  .my-stat-value {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    line-height: 1.1;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .my-stat-name { color: var(--muted); font-size: 12px; }
+  .my-stat-tags { display: flex; flex-wrap: wrap; gap: 6px; font-family: var(--font-body); font-size: 14px; line-height: 1.4; }
+
+  .my-stat-tag {
+    padding: 4px 10px;
+    border-radius: 14px;
+    background: var(--paper);
+    white-space: nowrap;
+  }
+
+  .my-summary-best {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .my-summary-thumb {
+    position: relative;
+    flex: none;
+    width: 44px;
+    height: 64px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--cover, var(--accent));
+  }
+
+  .my-summary-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .my-summary-best-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .my-summary-best-cap { color: var(--muted); font-size: 12px; }
+  .my-summary-best-title { font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .my-summary-stars { color: var(--accent); font-size: 0.8rem; }
+
+  .my-summary.is-empty { text-align: center; }
+  .my-summary-none { margin: 6px 0 14px; font-size: 15px; font-weight: 700; }
+  .btn-primary.my-summary-cta { min-height: 44px; padding: 0 1.4rem; border-radius: var(--radius); font-size: 14px; }
+
+  @media (min-width: 641px) {
+    .my-summary-stats { grid-template-columns: auto auto 1fr; gap: 14px 40px; }
+    .my-stat--tags { grid-column: auto; }
+  }
+
   .my-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

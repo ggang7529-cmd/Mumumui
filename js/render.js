@@ -11,7 +11,7 @@ import { GENRE_ORDER, genreOfBook } from "./kdc.js";
 import { coverFor, pickGenreBooks } from "./relatedBooks.js";
 import { groupEditions } from "./bookIdentity.js";
 import { MIN_RATINGS_FOR_RECOMMEND } from "./recommendRules.js";
-import { filterByPeriod, defaultPeriod, recordMonths, periodParts, thisMonthPeriod, thisYearPeriod } from "./myPeriod.js";
+import { filterByPeriod, defaultPeriod, recordMonths, periodParts, thisMonthPeriod, thisYearPeriod, periodLabel, summarizePeriod } from "./myPeriod.js";
 import {
   googleConfigured, myUid, api, refreshBooks, refreshComments, refreshFeatured, refreshMyScore, getSavedNickname, saveNickname,
   renderGoogleButtons, isAdminMode, getAdminKey, normalizeBook, markNotifRead, markAllNotifRead
@@ -1075,6 +1075,108 @@ function renderMyPeriod(rated) {
   $month.value = parts.m ? String(parts.m) : "";
 }
 
+// 기간 요약 카드. items = 그 기간에 든 평가한 책. 0권이면 안내 + "한 줄 남기기".
+function renderMySummary(items) {
+  var $box = $id("mySummary");
+  $box.innerHTML = "";
+  var sum = summarizePeriod(items);
+
+  var label = document.createElement("p");
+  label.className = "my-summary-label";
+  label.textContent = periodLabel(state.myPeriod) + " 기록";
+  $box.appendChild(label);
+
+  if (!sum.count) {
+    $box.classList.add("is-empty");
+    var none = document.createElement("p");
+    none.className = "my-summary-none";
+    none.textContent = "이 기간엔 아직 기록이 없어요";
+    $box.appendChild(none);
+    var cta = document.createElement("button");
+    cta.type = "button";
+    cta.className = "btn-primary my-summary-cta";
+    cta.textContent = "한 줄 남기기";
+    cta.addEventListener("click", function () {
+      gtag("event", "click_add_book", { from: "my_period" });
+      startBookRegistration();
+    });
+    $box.appendChild(cta);
+    return;
+  }
+  $box.classList.remove("is-empty");
+
+  function stat(value, name, extraClass) {
+    var el = document.createElement("div");
+    el.className = "my-stat" + (extraClass ? " " + extraClass : "");
+    var v = document.createElement("span");
+    v.className = "my-stat-value";
+    if (typeof value === "string") v.textContent = value; else v.appendChild(value);
+    var n = document.createElement("span");
+    n.className = "my-stat-name";
+    n.textContent = name;
+    el.appendChild(v);
+    el.appendChild(n);
+    return el;
+  }
+
+  var stats = document.createElement("div");
+  stats.className = "my-summary-stats";
+  stats.appendChild(stat(sum.count + "권", "기록한 책"));
+  stats.appendChild(stat(sum.avg ? "★ " + sum.avg : "–", "평균 별점"));
+  var tagWrap = document.createElement("span");
+  tagWrap.className = "my-stat-tags";
+  if (sum.tags.length) {
+    sum.tags.forEach(function (t) {
+      var tag = findMoodTag(t.id);
+      if (!tag) return;
+      var chip = document.createElement("span");
+      chip.className = "my-stat-tag";
+      chip.textContent = tag.emoji + " " + tag.label;
+      tagWrap.appendChild(chip);
+    });
+  }
+  if (!tagWrap.childNodes.length) tagWrap.textContent = "–";
+  stats.appendChild(stat(tagWrap, "많이 고른 태그", "my-stat--tags"));
+  $box.appendChild(stats);
+
+  var b = sum.best;
+  if (b) {
+    var best = document.createElement("a");
+    best.className = "my-summary-best";
+    best.href = "/book/" + encodeURIComponent(b.id);
+    best.addEventListener("click", function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+      e.preventDefault();
+      openDetail(b.id);
+    });
+    var thumb = document.createElement("span");
+    thumb.className = "my-summary-thumb";
+    thumb.style.setProperty("--cover", coverFor(b.title));
+    if (b.cover) {
+      var img = document.createElement("img");
+      img.src = b.cover;
+      img.alt = "";
+      img.loading = "lazy";
+      img.addEventListener("error", function () { img.remove(); });
+      thumb.appendChild(img);
+    }
+    best.appendChild(thumb);
+    var info = document.createElement("span");
+    info.className = "my-summary-best-info";
+    var cap = document.createElement("span");
+    cap.className = "my-summary-best-cap";
+    cap.textContent = "가장 높게 준 책";
+    var title = document.createElement("span");
+    title.className = "my-summary-best-title";
+    title.textContent = displayTitle(b.title);
+    info.appendChild(cap);
+    info.appendChild(title);
+    info.appendChild(buildStarRow(Number(b.rating), "my-summary-stars"));
+    best.appendChild(info);
+    $box.appendChild(best);
+  }
+}
+
 // 내 책장. 탭 둘(평가한 책 N / 읽고 싶은 책 N)에 표지 3열. 평가한 책은 표지 아래 내 별점.
 export function renderMyShelf() {
   var data = state.myShelf;
@@ -1113,6 +1215,7 @@ export function renderMyShelf() {
   var $grid = $id("myShelfGrid");
   var $empty = $id("myShelfEmpty");
   $grid.innerHTML = "";
+  $id("mySummary").hidden = true;
   var $emptyTitle = $id("myEmptyTitle");
   var $emptyText = $id("myEmptyText");
   // 기간은 평가한 책 탭에만(읽고 싶은 책은 그대로), 평가가 하나라도 있을 때만.
@@ -1135,11 +1238,12 @@ export function renderMyShelf() {
     renderMyPeriod(data.rated);
     items = filterByPeriod(data.rated, state.myPeriod);
   }
-  $empty.hidden = items.length > 0;
-  if (tab === "rated" && data.rated.length) {
-    $emptyTitle.textContent = "이 기간엔 아직 기록이 없어요";
-    $emptyText.textContent = "다른 달을 고르거나 \"전체\"를 눌러보세요.";
-  } else if (tab === "rated") {
+  var showSummary = tab === "rated" && data.rated.length > 0;
+  $id("mySummary").hidden = !showSummary;
+  if (showSummary) renderMySummary(items);
+  // 기간에 기록이 없을 때는 요약 카드가 안내와 "한 줄 남기기"를 맡는다.
+  $empty.hidden = items.length > 0 || showSummary;
+  if (tab === "rated") {
     $emptyTitle.textContent = "첫 책갈피를 꽂아볼까요?";
     $emptyText.textContent = "읽은 책을 찾아 별을 누르면\n여기에 책갈피가 하나씩 쌓여요.";
   } else {

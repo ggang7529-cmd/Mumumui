@@ -75,3 +75,33 @@ export function periodLabel(period) {
   var p = periodParts(period);
   return p.m ? p.y + "년 " + p.m + "월" : p.y + "년";
 }
+
+// 기간 요약 — 기록한 책 수, 평균 별점(소수점 1자리 글자), 많이 고른 태그(많은 순 최대 2개,
+// 같으면 최근에 고른 쪽), 가장 높게 준 책(별점이 같으면 최근에 남긴 책). items는 그 기간에
+// 든 평가한 책(/api/my-shelf rated를 filterByPeriod로 거른 것).
+export function summarizePeriod(items) {
+  items = items || [];
+  var rated = items.filter(function (b) { return Number(b.rating) > 0; });
+  var sum = rated.reduce(function (s, b) { return s + Number(b.rating); }, 0);
+  var tagMap = {};
+  items.forEach(function (b) {
+    if (!b.mood) return;
+    var t = tagMap[b.mood] || (tagMap[b.mood] = { id: b.mood, count: 0, last: 0 });
+    t.count++;
+    t.last = Math.max(t.last, itemTime(b));
+  });
+  var tags = Object.keys(tagMap).map(function (k) { return tagMap[k]; })
+    .sort(function (a, b) { return b.count - a.count || b.last - a.last; })
+    .slice(0, 2);
+  var best = null;
+  rated.forEach(function (b) {
+    if (!best || Number(b.rating) > Number(best.rating) ||
+      (Number(b.rating) === Number(best.rating) && itemTime(b) > itemTime(best))) best = b;
+  });
+  return {
+    count: items.length,
+    avg: rated.length ? (Math.round((sum / rated.length) * 10) / 10).toFixed(1) : null,
+    tags: tags,
+    best: best
+  };
+}
