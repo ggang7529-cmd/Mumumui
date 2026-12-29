@@ -13,6 +13,7 @@ import {
   renderRecommend, renderRecommendScan, renderRecommendSteps, renderLevelGuide, renderLevelRanking, buildIcon
 } from "./render.js";
 import { initCollage, openCollage } from "./collage.js";
+import { parsePeriod, thisMonthPeriod, thisYearPeriod, monthPeriod } from "./myPeriod.js";
 import { nicknameKey } from "./pinRules.js";
 import { withNickname, ensureNickname, openPinSheet } from "./nickAuth.js";
 import { renderTrendPreview } from "./render.js";
@@ -107,6 +108,8 @@ export var state = {
   // 내 책장(/my): 서버에서 받은 { rated, wants }(아직 안 왔으면 null)와 보고 있는 탭.
   myShelf: null,
   myShelfTab: "rated",
+  // 내 책장 평가한 책의 기간("all" | "2026" | "2026-12", js/myPeriod.js). null = 아직 안 정함.
+  myPeriod: null,
   // 이달의 책(js/api.js refreshBookOfMonth): 지금 걸린 것 하나와 지난 것이 있는지.
   bom: null,
   bomHasPast: false,
@@ -483,9 +486,15 @@ export function startBookRegistration(prefillQuery) {
 // 값(없으면 "불러오는 중")으로 그리고 새로 받아 고친다.
 export function openMyShelf(tab) {
   if (tab) state.myShelfTab = tab;
+  // 평가한 책 기간: /my?period=…로 들어왔으면(새로고침·뒤로가기) 그 값, 아니면 데이터를 받은 뒤
+  // 이번 달(기록이 없으면 전체)로 정한다(renderMyShelf).
+  state.myPeriod = isMyShelfPath(window.location.pathname)
+    ? parsePeriod(new URLSearchParams(window.location.search).get("period"))
+    : null;
   gtag("event", "view_my_shelf", { tab: state.myShelfTab });
   renderMyShelf();
   showView("myShelf");
+  syncMyPeriodUrl();
   // 닉네임이 있으면 그 이름으로 다른 기기에서 남긴 것까지 합쳐 받는다.
   var nickname = AUTH_MODE === "nickname" ? getSavedNickname() : "";
   api("/api/my-shelf" + (nickname ? "?name=" + encodeURIComponent(nickname) : ""))
@@ -498,6 +507,36 @@ export function openMyShelf(tab) {
       $id("myShelfSub").textContent = "불러오지 못했어요: " + e.message;
     });
 }
+
+// 고른 기간을 주소(/my?period=…)에 남긴다 — 새로고침해도 그 기간. 기록을 쌓지 않게 replaceState.
+export function syncMyPeriodUrl() {
+  if (state.view !== "myShelf" || !state.myPeriod || !isMyShelfPath(window.location.pathname)) return;
+  var want = "?period=" + state.myPeriod;
+  if (window.location.search !== want) history.replaceState(null, "", "/my" + want);
+}
+
+function setMyPeriod(period) {
+  if (!period || period === state.myPeriod) return;
+  state.myPeriod = period;
+  syncMyPeriodUrl();
+  gtag("event", "change_record_period", { period: period });
+  renderMyShelf();
+}
+
+$id("myPeriod").addEventListener("click", function (e) {
+  var btn = e.target.closest(".my-period-btn");
+  if (!btn) return;
+  var q = btn.dataset.quick;
+  setMyPeriod(q === "month" ? thisMonthPeriod() : q === "year" ? thisYearPeriod() : "all");
+});
+$id("myPeriodYear").addEventListener("change", function () {
+  setMyPeriod(this.value === "all" ? "all" : this.value);
+});
+$id("myPeriodMonth").addEventListener("change", function () {
+  var y = $id("myPeriodYear").value;
+  if (y === "all") return;
+  setMyPeriod(this.value ? monthPeriod(+y, +this.value) : y);
+});
 
 // 내 책장의 "닉네임 정하기" 안내(닉네임 없이 3개 이상일 때 한 번). 누르거나 닫으면 다시 안 뜬다.
 $id("myNickPromptBtn").addEventListener("click", function () {

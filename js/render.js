@@ -1,7 +1,7 @@
 import { trendPreviewSub, trendPreviewItemsHtml } from "./trendPreview.js";
 import { displayTitle } from "./displayTitle.js";
 import { $id, mount, unmount } from "./mount.js";
-import { state, dom, AUTH_MODE, openDetail, showView, rateBook, openMyShelf, startBookRegistration, closeSearchSheet, openProfile, openLevelGuide, openLevelRanking, closeLevelGuide, NICK_PROMPT_KEY, isBomBook, deleteBookOfMonth, shareSetCard, shareLineFor, openNotifTarget } from "./main.js";
+import { state, dom, AUTH_MODE, openDetail, showView, rateBook, openMyShelf, startBookRegistration, closeSearchSheet, openProfile, openLevelGuide, openLevelRanking, closeLevelGuide, NICK_PROMPT_KEY, isBomBook, deleteBookOfMonth, shareSetCard, shareLineFor, openNotifTarget, syncMyPeriodUrl } from "./main.js";
 import { withNickname } from "./nickAuth.js";
 import { PICKABLE_MOOD_TAGS, findMoodTag } from "./moodTags.js";
 import { bookmarkColorOf, BOOKMARK_COLORS, BOOKMARK_COLOR_LABELS } from "./bookmarkColor.js";
@@ -11,6 +11,7 @@ import { GENRE_ORDER, genreOfBook } from "./kdc.js";
 import { coverFor, pickGenreBooks } from "./relatedBooks.js";
 import { groupEditions } from "./bookIdentity.js";
 import { MIN_RATINGS_FOR_RECOMMEND } from "./recommendRules.js";
+import { filterByPeriod, defaultPeriod, recordMonths, periodParts, thisMonthPeriod, thisYearPeriod } from "./myPeriod.js";
 import {
   googleConfigured, myUid, api, refreshBooks, refreshComments, refreshFeatured, refreshMyScore, getSavedNickname, saveNickname,
   renderGoogleButtons, isAdminMode, getAdminKey, normalizeBook, markNotifRead, markAllNotifRead
@@ -1038,6 +1039,42 @@ export function renderLibrary() {
 // 닉네임 한 명분의 기록 화면. 서버가 이미 다 계산해서 내려주므로(functions/api/nickname/
 // [name]/reviews.js) 여기서는 그리기만 한다. state.profile이 비어 있으면 아직 불러오는
 // 중이라는 뜻이다.
+// 내 책장 기간 칸: 빠른 선택(이번 달·올해·전체) 중 지금 기간과 같은 것을 켜고, 연·월 드롭다운에는
+// 기록이 있는 연·월만 넣는다(지금 고른 기간이 기록 없는 달이어도 그 값은 목록에 넣어 둔다).
+function renderMyPeriod(rated) {
+  var period = state.myPeriod || "all";
+  var quick = { month: thisMonthPeriod(), year: thisYearPeriod(), all: "all" };
+  $id("myPeriod").querySelectorAll(".my-period-btn").forEach(function (btn) {
+    var on = quick[btn.dataset.quick] === period;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+
+  var parts = periodParts(period);
+  var years = recordMonths(rated);
+  if (parts.y && !years.some(function (r) { return r.y === parts.y; })) {
+    years.push({ y: parts.y, months: [] });
+    years.sort(function (a, b) { return b.y - a.y; });
+  }
+  var $year = $id("myPeriodYear");
+  $year.innerHTML = "";
+  $year.appendChild(new Option("전체 기간", "all"));
+  years.forEach(function (r) { $year.appendChild(new Option(r.y + "년", String(r.y))); });
+  $year.value = parts.y ? String(parts.y) : "all";
+
+  var $month = $id("myPeriodMonth");
+  $month.innerHTML = "";
+  $month.disabled = !parts.y;
+  $month.appendChild(new Option(parts.y ? "전체" : "월", ""));
+  if (parts.y) {
+    var months = (years.filter(function (r) { return r.y === parts.y; })[0] || { months: [] }).months.slice();
+    if (parts.m && months.indexOf(parts.m) < 0) months.push(parts.m);
+    months.sort(function (a, b) { return b - a; });
+    months.forEach(function (m) { $month.appendChild(new Option(m + "월", String(m))); });
+  }
+  $month.value = parts.m ? String(parts.m) : "";
+}
+
 // 내 책장. 탭 둘(평가한 책 N / 읽고 싶은 책 N)에 표지 3열. 평가한 책은 표지 아래 내 별점.
 export function renderMyShelf() {
   var data = state.myShelf;
@@ -1078,6 +1115,8 @@ export function renderMyShelf() {
   $grid.innerHTML = "";
   var $emptyTitle = $id("myEmptyTitle");
   var $emptyText = $id("myEmptyText");
+  // 기간은 평가한 책 탭에만(읽고 싶은 책은 그대로), 평가가 하나라도 있을 때만.
+  $id("myPeriod").hidden = !data || tab !== "rated" || !data.rated.length;
   if (!data) {
     $empty.hidden = false;
     $empty.classList.add("is-loading");
@@ -1087,8 +1126,20 @@ export function renderMyShelf() {
   }
   $empty.classList.remove("is-loading");
   var items = data[tab];
+  if (tab === "rated" && data.rated.length) {
+    // 처음 열 때는 이번 달(기록이 없으면 전체). 주소에 ?period=가 있으면 그걸 쓴다(openMyShelf).
+    if (!state.myPeriod) {
+      state.myPeriod = defaultPeriod(data.rated);
+      syncMyPeriodUrl();
+    }
+    renderMyPeriod(data.rated);
+    items = filterByPeriod(data.rated, state.myPeriod);
+  }
   $empty.hidden = items.length > 0;
-  if (tab === "rated") {
+  if (tab === "rated" && data.rated.length) {
+    $emptyTitle.textContent = "이 기간엔 아직 기록이 없어요";
+    $emptyText.textContent = "다른 달을 고르거나 \"전체\"를 눌러보세요.";
+  } else if (tab === "rated") {
     $emptyTitle.textContent = "첫 책갈피를 꽂아볼까요?";
     $emptyText.textContent = "읽은 책을 찾아 별을 누르면\n여기에 책갈피가 하나씩 쌓여요.";
   } else {

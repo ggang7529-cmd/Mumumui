@@ -277,6 +277,18 @@ export var VIEWS = {
       <button type="button" class="my-tab" role="tab" id="myTabRated" data-tab="rated">평가한 책 <span class="my-tab-count" id="myRatedCount"></span></button>
       <button type="button" class="my-tab" role="tab" id="myTabWants" data-tab="wants">읽고 싶은 책 <span class="my-tab-count" id="myWantsCount"></span></button>
     </div>
+    <!-- 기간(평가한 책 탭에만): 빠른 선택 + 연·월 드롭다운. 주소 ?period=2026-12 / 2026 / all. -->
+    <div class="my-period" id="myPeriod" hidden>
+      <div class="my-period-quick" role="group" aria-label="기간 빠른 선택">
+        <button type="button" class="genre-chip my-period-btn" data-quick="month">이번 달</button>
+        <button type="button" class="genre-chip my-period-btn" data-quick="year">올해</button>
+        <button type="button" class="genre-chip my-period-btn" data-quick="all">전체</button>
+      </div>
+      <div class="my-period-pick">
+        <select class="my-period-select" id="myPeriodYear" aria-label="연도"></select>
+        <select class="my-period-select" id="myPeriodMonth" aria-label="월"></select>
+      </div>
+    </div>
     <div class="my-grid" id="myShelfGrid" role="tabpanel"></div>
     <!-- 빈 책장(리디자인 B안): 점선 책갈피 그림 + 제목 + 안내 + 책장 둘러보기 / 책 제목으로 찾기. -->
     <div class="my-empty" id="myShelfEmpty" hidden>

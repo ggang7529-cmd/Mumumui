@@ -4847,6 +4847,36 @@
 
   .my-tab-count { margin-left: 0.15rem; font-variant-numeric: tabular-nums; }
 
+  /* 평가한 책 기간: 왼쪽 알약 셋(이번 달·올해·전체), 오른쪽 연·월 드롭다운. 좁으면 두 줄. */
+  .my-period {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 12px;
+    margin: -0.2rem 0 1.1rem;
+  }
+
+  .my-period[hidden] { display: none; }
+  .my-period-quick { display: flex; gap: 6px; }
+  .my-period-pick { display: flex; gap: 6px; }
+
+  .my-period-select {
+    min-height: 36px;
+    padding: 0 30px 0 12px;
+    border: 1.5px solid var(--line);
+    border-radius: 18px;
+    background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2355554F' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13px;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+  }
+
+  .my-period-select:disabled { opacity: 0.5; cursor: default; }
+
   .my-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -5501,7 +5531,8 @@
     gap: 12px;
   }
 
-  .my-nick-prompt p { font-size: 14px; line-height: 1.55; }
+  /* 세로 배치(flex-direction: column)에서는 위 규칙의 flex-basis 14rem이 높이가 돼 칸이 224px로 늘어났다. */
+  .my-nick-prompt p { flex: none; font-size: 14px; line-height: 1.55; }
   .my-nick-prompt-close { top: 0; right: 0; width: 44px; height: 44px; color: var(--ink); font-size: 20px; }
   .my-tabs { margin-top: 26px; }
 

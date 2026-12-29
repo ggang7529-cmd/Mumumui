@@ -18,7 +18,11 @@ export async function onRequestGet(context) {
   if (!uid && !name) return json({ rated: [], wants: [] });
 
   var rated = (await env.DB.prepare(
-    "SELECT b.id, b.title, b.author, b.cover, c.rating, max(c.created_at) AS at " +
+    // first_at = 이 책에 처음 별점·한 줄을 남긴 시각(기간 필터 기준 — 고쳐도 created_at은 그대로라
+    // 보통은 행 하나의 시각, 같은 책에 옛 기록이 둘이면 이른 쪽). text·mood는 최근 행의 내 한 줄·태그.
+    "SELECT b.id, b.title, b.author, b.cover, c.rating, c.text, c.mood, max(c.created_at) AS at, " +
+    "(SELECT min(c2.created_at) FROM comments c2 WHERE c2.book_id = c.book_id AND c2.parent_id IS NULL " +
+    "AND (c2.author_uid = ?1 OR (?2 != '' AND c2.author_name = ?2))) AS first_at " +
     "FROM comments c JOIN books b ON b.id = c.book_id " +
     "WHERE c.parent_id IS NULL AND (c.author_uid = ?1 OR (?2 != '' AND c.author_name = ?2)) " +
     "GROUP BY c.book_id ORDER BY at DESC"
