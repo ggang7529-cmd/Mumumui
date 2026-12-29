@@ -1137,6 +1137,19 @@ function renderMySummary(items) {
   }
   if (!tagWrap.childNodes.length) tagWrap.textContent = "–";
   stats.appendChild(stat(tagWrap, "많이 고른 태그", "my-stat--tags"));
+  // 갈래별 권수(소설 3 · 경제·경영 1 …) — 홈 분류 칩과 같은 갈래(js/kdc.js genreOfBook).
+  var genreWrap = document.createElement("span");
+  genreWrap.className = "my-stat-genres";
+  sum.genres.forEach(function (g) {
+    var chip = document.createElement("span");
+    chip.className = "my-stat-genre";
+    chip.textContent = g.name + " ";
+    var n = document.createElement("b");
+    n.textContent = g.count;
+    chip.appendChild(n);
+    genreWrap.appendChild(chip);
+  });
+  stats.appendChild(stat(genreWrap, "갈래별", "my-stat--genres"));
   $box.appendChild(stats);
 
   var b = sum.best;

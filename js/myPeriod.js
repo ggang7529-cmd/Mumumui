@@ -2,6 +2,8 @@
 // 별점·한 줄을 처음 남긴 시각(/api/my-shelf의 first_at), 연·월은 한국 시간(KST)으로 자른다.
 // 계산만 하는 파일(화면·네트워크 없음).
 
+import { genreOfBook, GENRE_ORDER } from "./kdc.js";
+
 var KST = 9 * 3600 * 1000;
 
 export function kstYearMonth(ms) {
@@ -98,8 +100,20 @@ export function summarizePeriod(items) {
     if (!best || Number(b.rating) > Number(best.rating) ||
       (Number(b.rating) === Number(best.rating) && itemTime(b) > itemTime(best))) best = b;
   });
+  // 갈래별 권수(홈 분류 칩과 같은 서점식 갈래) — 많은 순, 같으면 홈 칩 순서(기타는 맨 뒤).
+  var genreMap = {};
+  items.forEach(function (b) {
+    var g = genreOfBook(b.class_no, b.category);
+    genreMap[g] = (genreMap[g] || 0) + 1;
+  });
+  var genres = Object.keys(genreMap).map(function (g) { return { name: g, count: genreMap[g] }; })
+    .sort(function (a, b) {
+      if ((a.name === "기타") !== (b.name === "기타")) return a.name === "기타" ? 1 : -1;
+      return b.count - a.count || GENRE_ORDER.indexOf(a.name) - GENRE_ORDER.indexOf(b.name);
+    });
   return {
     count: items.length,
+    genres: genres,
     avg: rated.length ? (Math.round((sum / rated.length) * 10) / 10).toFixed(1) : null,
     tags: tags,
     best: best
