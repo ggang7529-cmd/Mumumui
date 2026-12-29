@@ -291,6 +291,7 @@ export var VIEWS = {
     </div>
     <!-- 기간 요약(js/render.js renderMySummary): 기록한 책·평균 별점·많이 고른 태그·가장 높게 준 책. -->
     <div class="my-summary" id="mySummary" hidden></div>
+    <button type="button" class="my-period-collage" id="myPeriodCollage" hidden>이 기간 책장 한 컷 만들기 ›</button>
     <div class="my-grid" id="myShelfGrid" role="tabpanel"></div>
     <!-- 빈 책장(리디자인 B안): 점선 책갈피 그림 + 제목 + 안내 + 책장 둘러보기 / 책 제목으로 찾기. -->
     <div class="my-empty" id="myShelfEmpty" hidden>

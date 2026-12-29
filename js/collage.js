@@ -535,6 +535,32 @@ function bindSeg(group, key) {
   });
 }
 
+// 내 책장 기간 요약의 "이 기간 책장 한 컷 만들기" — 그 기간 책(최신순)을 미리 담고 위 문구를 정해 연다.
+// 이전에 담아 둔 책은 비운다. 책장(state.books)에 있는 책이면 그 행으로 담아(같은 key — ISBN)
+// 아래 고르는 칸에도 "담김"으로 보이게 한다. 12권을 넘으면 최근 12권.
+export function openCollageWith(rows, top) {
+  var c = state.collage;
+  c.picked = [];
+  (rows || []).forEach(function (r) {
+    if (c.picked.length >= MAX_PICK) return;
+    var full = (state.books || []).filter(function (b) { return b.id === r.id; })[0] || r;
+    var item = toPick(full);
+    if (isPicked(item.key)) return;
+    c.picked.push(item);
+    if (item.cover) {
+      loadCover(item.cover).then(function (img) {
+        item.loaded = img;
+        if (state.view === "collage") updatePreview();
+      });
+    }
+  });
+  c.top = top || "";
+  c.note = rows && rows.length > MAX_PICK
+    ? "이 기간 책 " + rows.length + "권 중 최근 " + MAX_PICK + "권을 담았어요."
+    : "";
+  openCollage();
+}
+
 export function openCollage() {
   showView("collage");
   renderCollage();

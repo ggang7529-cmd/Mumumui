@@ -12,8 +12,8 @@ import {
   toggleNotifDropdown, closeNotifDropdown, markAllNotificationsRead, renderMoodPicker, renderProfile,
   renderRecommend, renderRecommendScan, renderRecommendSteps, renderLevelGuide, renderLevelRanking, buildIcon
 } from "./render.js";
-import { initCollage, openCollage } from "./collage.js";
-import { parsePeriod, thisMonthPeriod, thisYearPeriod, monthPeriod } from "./myPeriod.js";
+import { initCollage, openCollage, openCollageWith } from "./collage.js";
+import { parsePeriod, thisMonthPeriod, thisYearPeriod, monthPeriod, periodParts, filterByPeriod } from "./myPeriod.js";
 import { nicknameKey } from "./pinRules.js";
 import { withNickname, ensureNickname, openPinSheet } from "./nickAuth.js";
 import { renderTrendPreview } from "./render.js";
@@ -536,6 +536,19 @@ $id("myPeriodMonth").addEventListener("change", function () {
   var y = $id("myPeriodYear").value;
   if (y === "all") return;
   setMyPeriod(this.value ? monthPeriod(+y, +this.value) : y);
+});
+
+// 요약 카드 아래 "이 기간 책장 한 컷 만들기": 그 기간 책을 처음 남긴 순서의 최신순으로 담고,
+// 위 문구는 달이면 "나의 12월 책장", 해면 "나의 2026 책장", 전체면 "나의 책장"(한 컷 화면에서 고칠 수 있음).
+$id("myPeriodCollage").addEventListener("click", function () {
+  var period = state.myPeriod || "all";
+  var time = function (b) { return Number(b.first_at || b.at || 0); };
+  var rows = filterByPeriod(state.myShelf ? state.myShelf.rated : [], period)
+    .slice().sort(function (a, b) { return time(b) - time(a); });
+  var p = periodParts(period);
+  var top = p.m ? "나의 " + p.m + "월 책장" : p.y ? "나의 " + p.y + " 책장" : "나의 책장";
+  gtag("event", "click_period_collage", { period: period });
+  openCollageWith(rows, top);
 });
 
 // 내 책장의 "닉네임 정하기" 안내(닉네임 없이 3개 이상일 때 한 번). 누르거나 닫으면 다시 안 뜬다.

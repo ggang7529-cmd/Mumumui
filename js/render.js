@@ -1216,6 +1216,7 @@ export function renderMyShelf() {
   var $empty = $id("myShelfEmpty");
   $grid.innerHTML = "";
   $id("mySummary").hidden = true;
+  $id("myPeriodCollage").hidden = true;
   var $emptyTitle = $id("myEmptyTitle");
   var $emptyText = $id("myEmptyText");
   // 기간은 평가한 책 탭에만(읽고 싶은 책은 그대로), 평가가 하나라도 있을 때만.
@@ -1241,6 +1242,7 @@ export function renderMyShelf() {
   var showSummary = tab === "rated" && data.rated.length > 0;
   $id("mySummary").hidden = !showSummary;
   if (showSummary) renderMySummary(items);
+  $id("myPeriodCollage").hidden = !showSummary || !items.length;
   // 기간에 기록이 없을 때는 요약 카드가 안내와 "한 줄 남기기"를 맡는다.
   $empty.hidden = items.length > 0 || showSummary;
   if (tab === "rated") {
