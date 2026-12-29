@@ -11,7 +11,7 @@ import { GENRE_ORDER, genreOfBook } from "./kdc.js";
 import { coverFor, pickGenreBooks } from "./relatedBooks.js";
 import { groupEditions } from "./bookIdentity.js";
 import { MIN_RATINGS_FOR_RECOMMEND } from "./recommendRules.js";
-import { filterByPeriod, defaultPeriod, recordMonths, periodParts, thisMonthPeriod, thisYearPeriod, periodLabel, summarizePeriod } from "./myPeriod.js";
+import { filterByPeriod, defaultPeriod, recordMonths, periodParts, thisMonthPeriod, thisYearPeriod, periodLabel, summarizePeriod, kstYearMonth } from "./myPeriod.js";
 import {
   googleConfigured, myUid, api, refreshBooks, refreshComments, refreshFeatured, refreshMyScore, getSavedNickname, saveNickname,
   renderGoogleButtons, isAdminMode, getAdminKey, normalizeBook, markNotifRead, markAllNotifRead
@@ -1251,15 +1251,93 @@ export function renderMyShelf() {
     $emptyText.textContent = "책에서 \"읽고 싶어요\"를 누르면\n여기에 하나씩 모여요.";
   }
 
-  items.forEach(function (b) {
+  // 올해·전체는 월별 소제목으로 묶은 목록(표지·제목·별점·내 한 줄), 그 밖(한 달·읽고 싶은 책)은 표지 격자.
+  var grouped = tab === "rated" && (state.myPeriod === "all" || /^\d{4}$/.test(state.myPeriod || ""));
+  $grid.classList.toggle("is-grouped", grouped);
+  if (grouped) {
+    groupByMonth(items).forEach(function (g) {
+      var sec = document.createElement("section");
+      sec.className = "my-month";
+      var h = document.createElement("h3");
+      h.className = "my-month-title";
+      h.textContent = state.myPeriod === "all" ? g.y + "년 " + g.m + "월" : g.m + "월";
+      var n = document.createElement("span");
+      n.className = "my-month-count";
+      n.textContent = g.items.length + "권";
+      h.appendChild(n);
+      sec.appendChild(h);
+      var list = document.createElement("div");
+      list.className = "my-rows";
+      g.items.forEach(function (b) { list.appendChild(buildMyRow(b)); });
+      sec.appendChild(list);
+      $grid.appendChild(sec);
+    });
+    return;
+  }
+  items.forEach(function (b) { $grid.appendChild(buildMyTile(b, tab === "rated")); });
+}
+
+// 평가한 책을 처음 남긴 달(KST)로 묶는다 — 달도, 달 안의 책도 최신순.
+function groupByMonth(items) {
+  var time = function (b) { return Number(b.first_at || b.at || 0); };
+  var groups = [];
+  var byKey = {};
+  items.slice().sort(function (a, b) { return time(b) - time(a); }).forEach(function (b) {
+    var t = kstYearMonth(time(b));
+    var key = t.y * 100 + t.m;
+    if (!byKey[key]) { byKey[key] = { y: t.y, m: t.m, items: [] }; groups.push(byKey[key]); }
+    byKey[key].items.push(b);
+  });
+  return groups;
+}
+
+function linkToBook(a, id) {
+  a.href = "/book/" + encodeURIComponent(id);
+  a.addEventListener("click", function (e) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+    e.preventDefault();
+    openDetail(id);
+  });
+}
+
+// 월별 목록의 한 줄: 작은 표지 | 제목 · 내 별점 · 내 한 줄(있으면).
+function buildMyRow(b) {
+  var a = document.createElement("a");
+  a.className = "my-row";
+  linkToBook(a, b.id);
+  var thumb = document.createElement("span");
+  thumb.className = "my-row-cover";
+  thumb.style.setProperty("--cover", coverFor(b.title));
+  if (b.cover) {
+    var img = document.createElement("img");
+    img.src = b.cover;
+    img.alt = "";
+    img.loading = "lazy";
+    img.addEventListener("error", function () { img.remove(); });
+    thumb.appendChild(img);
+  }
+  a.appendChild(thumb);
+  var info = document.createElement("span");
+  info.className = "my-row-info";
+  var title = document.createElement("span");
+  title.className = "my-row-title";
+  title.textContent = displayTitle(b.title);
+  info.appendChild(title);
+  if (b.rating) info.appendChild(buildStarRow(Number(b.rating), "my-row-stars"));
+  if (b.text && String(b.text).trim()) {
+    var line = document.createElement("span");
+    line.className = "my-row-line";
+    line.textContent = String(b.text).trim();
+    info.appendChild(line);
+  }
+  a.appendChild(info);
+  return a;
+}
+
+function buildMyTile(b, withStars) {
     var a = document.createElement("a");
     a.className = "my-tile";
-    a.href = "/book/" + encodeURIComponent(b.id);
-    a.addEventListener("click", function (e) {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
-      e.preventDefault();
-      openDetail(b.id);
-    });
+    linkToBook(a, b.id);
 
     // 표지 칸은 aspect-ratio 대신 퍼센트 여백으로 높이를 잡는다(사파리 표지 모음판 사건, CLAUDE.md).
     var cover = document.createElement("div");
@@ -1290,9 +1368,8 @@ export function renderMyShelf() {
     title.textContent = displayTitle(b.title);
     a.appendChild(title);
 
-    if (tab === "rated" && b.rating) a.appendChild(buildStarRow(b.rating, "my-tile-stars"));
-    $grid.appendChild(a);
-  });
+    if (withStars && b.rating) a.appendChild(buildStarRow(b.rating, "my-tile-stars"));
+    return a;
 }
 
 export function renderProfile() {
